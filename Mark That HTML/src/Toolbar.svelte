@@ -7,10 +7,21 @@
     import IconExportRegular from "phosphor-icons-svelte/IconExportRegular.svelte";
     import IconBracketsCurlyRegular from "phosphor-icons-svelte/IconBracketsCurlyRegular.svelte";
     import IconBracketsAngleRegular from "phosphor-icons-svelte/IconBracketsAngleRegular.svelte";
+    import IconTrashRegular from "phosphor-icons-svelte/IconTrashRegular.svelte";
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
     
     let markMode = $state(false);
     let editMode = $state(false);
+    let deleteMode = $state(false);
+
+    let _markMode = false;
+    let _editMode = false;
+    let _deleteMode = false;
+
+    $effect(() => { _markMode = markMode; });
+    $effect(() => { _editMode = editMode; });
+    $effect(() => { _deleteMode = deleteMode; });
+
     let markedElements = $state([]);
     let hoveredEl = $state(null);
     let pendingEl = $state(null);
@@ -40,12 +51,10 @@
     let toolbarTop = $state("20px");
     let toolbarTransform = $state("translateX(-50%)");
 
-    // ── Derived (Svelte 5: $: → $derived) ──
     let undoDisabled = $derived(history.length === 0);
     let redoDisabled = $derived(redoStack.length === 0);
     let markedCount = $derived(markedElements.length);
 
-    // ── Lifecycle (Svelte 5: onMount → $effect) ──
     $effect(() => {
         try {
             console.log("Toolbar mounted");
@@ -92,7 +101,7 @@
     }
 
     function onHover(e) {
-        if (!markMode && !editMode) return;
+        if (!_markMode && !_editMode && !_deleteMode) return;
         if (isUIElement(e.target)) return;
         if (hoveredEl) hoveredEl.classList.remove("hm-hover-outline");
         hoveredEl = e.target;
@@ -100,22 +109,26 @@
     }
 
     function onHoverOut(e) {
-        if (!markMode && !editMode) return;
+        if (!_markMode && !_editMode && !_deleteMode) return;
         e.target.classList.remove("hm-hover-outline");
     }
 
     function onClick(e) {
-        if (!e.target.closest('.hm-dropdown')) {
-            showExportDropdown = false;
-        }
-
-        if (!markMode && !editMode) return;
+        if (!e.target.closest('.hm-dropdown')) showExportDropdown = false;
+        if (!_markMode && !_editMode && !_deleteMode) return;
         if (isUIElement(e.target)) return;
         e.preventDefault();
         e.stopPropagation();
 
         const el = e.target;
         el.classList.remove("hm-hover-outline");
+
+        if (deleteMode) {
+            const parent = el.parentNode;
+            pushHistory({ type: 'delete', el, parent, nextSibling: el.nextSibling });
+            el.remove();
+            return;
+        }
 
         if (editMode) {
             openEditPopup(el, e.clientX, e.clientY);
@@ -178,6 +191,13 @@
         editMode = on;
         document.body.style.cursor = editMode ? "cell" : "";
         if (!editMode) showEditPopup = false;
+    }
+
+    function toggleDeleteMode(on = !deleteMode) {
+        if (markMode) { markMode = false; document.body.style.cursor = ''; }
+        if (editMode) { editMode = false; showEditPopup = false; }
+        deleteMode = on;
+        document.body.style.cursor = deleteMode ? 'not-allowed' : '';
     }
 
     function confirmMark() {
@@ -283,6 +303,12 @@
             persist();
         } else if (entry.type === "unmark") {
             applyMarkSilent(entry.el, entry.label);
+        } else if (entry.type === 'delete') {
+            if (entry.nextSibling) {
+                entry.parent.insertBefore(entry.el, entry.nextSibling);
+            } else {
+                entry.parent.appendChild(entry.el);
+            } 
         } else if (entry.type === "edit") {
             if (entry.editType === "innerHTML") {
                 entry.el.innerHTML = entry.before;
@@ -316,6 +342,8 @@
                 const newEl = temp.firstElementChild;
                 if (newEl) entry.el.parentNode.replaceChild(newEl, entry.el);
             }
+        } else if (entry.type === 'delete') {
+        entry.el.remove();
         }
     }
 
@@ -460,6 +488,16 @@
         {:else}
           <span class="icon"><IconFileHtmlRegular /></span>
           Edit
+        {/if}
+    </button>
+
+    <button class:active={deleteMode} onclick={() => toggleDeleteMode()}>
+        {#if deleteMode}
+          <span class="icon"><IconXRegular /></span>
+          Stop Deleting
+        {:else}
+          <span class="icon"><IconTrashRegular /></span>
+          Delete
         {/if}
     </button>
 
