@@ -66,3 +66,75 @@
     outline-offset: 2px !important;
     position: relative;
   }
+  
+  .hm-badge {
+    position: absolute;
+    top: -20px;
+    left: 0;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-family: sans-serif;
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 999998;
+    pointer-events: none;
+  }
+  
+  #hm-label-popup {
+    position: fixed;
+    z-index: 9999999;
+    background: #1e1e2e;
+    border: 1px solid #3a3a55;
+    border-radius: 10px;
+    padding: 12px;
+    width: 300px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    font-family: sans-serif;
+  }
+  
+  .hm-popup-title {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: #a78bfa;
+    font-weight: bold;
+  }
+  
+  #hm-label-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: #2d2d44;
+    border: 1px solid #4a4a66;
+    border-radius: 6px;
+    color: #fff;
+    padding: 6px 8px;
+    font-size: 12px;
+    outline: none;
+    margin-bottom: 8px;
+  }
+  
+  #hm-label-input:focus {
+    border-color: #7c3aed;
+  }
+  
+  .hm-popup-actions {
+    display: flex;
+    gap: 8px;
+  }
+  
+  .hm-popup-actions button {
+    flex: 1;
+    background: #2d2d44;
+    color: #fff;
+    border: 1px solid #4a4a66;
+    border-radius: 6px;
+    padding: 5px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  
+  .hm-popup-actions button:first-child {
+    background: #7c3aed;
+    border-color: #7c3aed;
+  }
