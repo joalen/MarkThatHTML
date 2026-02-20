@@ -1,5 +1,14 @@
 <script lang="ts">
-    // ── State (Svelte 5: let → $state) ──
+    import IconPencilRegular from "phosphor-icons-svelte/IconPencilRegular.svelte";
+    import IconFileHtmlRegular from "phosphor-icons-svelte/IconFileHtmlRegular.svelte";
+    import IconArrowsCounterClockwiseRegular from "phosphor-icons-svelte/IconArrowsCounterClockwiseRegular.svelte";
+    import IconArrowsClockwiseRegular from "phosphor-icons-svelte/IconArrowsClockwiseRegular.svelte";
+    import IconEraserRegular from "phosphor-icons-svelte/IconEraserRegular.svelte";
+    import IconExportRegular from "phosphor-icons-svelte/IconExportRegular.svelte";
+    import IconBracketsCurlyRegular from "phosphor-icons-svelte/IconBracketsCurlyRegular.svelte";
+    import IconBracketsAngleRegular from "phosphor-icons-svelte/IconBracketsAngleRegular.svelte";
+    import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
+    
     let markMode = $state(false);
     let editMode = $state(false);
     let markedElements = $state([]);
@@ -17,6 +26,8 @@
 
     let history = $state([]);
     let redoStack = $state([]);
+
+    let showExportDropdown = $state(false);
 
     const STORAGE_KEY = `hm_marks_${location.hostname}${location.pathname}`;
 
@@ -93,6 +104,10 @@
     }
 
     function onClick(e) {
+        if (!e.target.closest('.hm-dropdown')) {
+            showExportDropdown = false;
+        }
+        
         if (!markMode && !editMode) return;
         if (isUIElement(e.target)) return;
         e.preventDefault();
@@ -426,26 +441,58 @@
     <span class="hm-label">Mark That HTML!</span>
 
     <button class:active={markMode} onclick={toggleMarkMode}>
-        {markMode ? "✕ Stop Marking" : "Mark Mode"}
+        {#if markMode}
+            <span class="icon"><IconXRegular /></span>
+            Stop Marking
+        {:else}
+          <span class="icon"><IconPencilRegular /></span>
+          Mark
+        {/if}
     </button>
 
     <button class:active={editMode} onclick={() => toggleEditMode()}>
-        {editMode ? "✕ Stop Editing" : "Edit Mode"}
+        {#if editMode}
+            <span class="icon"><IconXRegular /></span>
+            Stop Editing
+        {:else}
+          <span class="icon"><IconFileHtmlRegular /></span>
+          Edit
+        {/if}
     </button>
 
     <button
         onclick={performUndo}
         disabled={undoDisabled}
-        style="opacity:{undoDisabled ? 0.4 : 1}">↩ Undo</button
-    >
+        style="opacity:{undoDisabled ? 0.4 : 1}">
+        <IconArrowsCounterClockwiseRegular />
+    </button>
+
     <button
         onclick={performRedo}
         disabled={redoDisabled}
-        style="opacity:{redoDisabled ? 0.4 : 1}">↪ Redo</button
-    >
-    <button onclick={clearAll}>Clear All</button>
-    <button onclick={exportHTML}>Export HTML</button>
-    <button onclick={exportJSON}>Export JSON</button>
+        style="opacity:{redoDisabled ? 0.4 : 1}">
+        <IconArrowsClockwiseRegular />    
+    </button>
+
+    <button onclick={clearAll}><span><IconEraserRegular /></span>Clear All</button>
+    <div class="hm-dropdown">
+        <button onclick={() => showExportDropdown = !showExportDropdown}>
+          <span class="icon"><IconExportRegular /></span>
+          Export
+        </button>
+        {#if showExportDropdown}
+          <div class="hm-dropdown-menu">
+            <button onclick={() => { exportHTML(); showExportDropdown = false; }}>
+              <span class="icon"><IconBracketsAngleRegular /></span>
+              HTML
+            </button>
+            <button onclick={() => { exportJSON(); showExportDropdown = false; }}>
+              <span class="icon"><IconBracketsCurlyRegular /></span>
+              JSON
+            </button>
+          </div>
+        {/if}
+    </div>
 
     <span class="hm-count">{markedCount} marked</span>
     <button class="hm-close" onclick={closeExtension}>✕</button>

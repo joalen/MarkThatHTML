@@ -199,3 +199,27 @@
   background: #7c3aed;
   border-color: #7c3aed;
 }
+
+.hm-dropdown {
+  position: relative;
+}
+
+.hm-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  background: #1e1e2e;
+  border: 1px solid #3a3a55;
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 9999999;
+  min-width: 100px;
+}
+
+.hm-dropdown-menu button {
+  width: 100%;
+  justify-content: flex-start;
+}
