@@ -23,6 +23,7 @@
     let showEditPopup = $state(false);
     let labelPopupPos = $state({ x: 0, y: 0 });
     let editPopupPos = $state({ x: 0, y: 0 });
+    let selectedColor = $state('#ef4444');
 
     let history = $state([]);
     let redoStack = $state([]);
@@ -107,7 +108,7 @@
         if (!e.target.closest('.hm-dropdown')) {
             showExportDropdown = false;
         }
-        
+
         if (!markMode && !editMode) return;
         if (isUIElement(e.target)) return;
         e.preventDefault();
@@ -181,21 +182,24 @@
 
     function confirmMark() {
         if (!pendingEl) return;
-        const label = labelValue.trim() || "Broken";
-        applyMarkSilent(pendingEl, label);
-        pushHistory({ type: "mark", el: pendingEl, label });
+        const label = labelValue.trim() || 'Broken';
+        applyMarkSilent(pendingEl, label, selectedColor);
+        pushHistory({ type: 'mark', el: pendingEl, label, color: selectedColor });
         showLabelPopup = false;
         pendingEl = null;
     }
 
-    function applyMarkSilent(el, label) {
-        el.classList.add("hm-marked");
+    function applyMarkSilent(el, label, color = '#ef4444') {
+        el.classList.add('hm-marked');
         el._hmLabel = label;
-        const badge = document.createElement("span");
-        badge.className = "hm-badge";
+        el.style.outline = `2px solid ${color}`;
+        el.style.outlineOffset = '2px';
+        const badge = document.createElement('span');
+        badge.className = 'hm-badge';
         badge.textContent = label;
+        badge.style.background = color;
         el.appendChild(badge);
-        markedElements = [...markedElements, { el, label }];
+        markedElements = [...markedElements, { el, label, color }];
         persist();
     }
 
@@ -329,12 +333,11 @@
 
     function restore() {
         try {
-            JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").forEach(
-                ({ selector, label }) => {
-                    const el = document.querySelector(selector);
-                    if (el) applyMarkSilent(el, label);
-                },
-            );
+            JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+            .forEach(({ selector, label, color }) => {
+                const el = document.querySelector(selector);
+                if (el) applyMarkSilent(el, label, color || '#ef4444');
+            });
         } catch (_) {}
     }
 
@@ -498,30 +501,51 @@
     <button class="hm-close" onclick={closeExtension}>✕</button>
 </div>
 
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 {#if showLabelPopup}
-    <div
-        id="hm-label-popup"
-        style="left:{labelPopupPos.x}px; top:{labelPopupPos.y}px"
-    >
-        <p class="hm-popup-title">What's wrong here?</p>
-        <input
-            id="hm-label-input"
-            type="text"
-            placeholder="e.g. missing alt tag, unclosed div..."
-            bind:value={labelValue}
-            onkeydown={onLabelKeydown}
-        />
-        <div class="hm-popup-actions">
-            <button onclick={confirmMark}>Mark it</button>
-            <button onclick={() => (showLabelPopup = false)}>Cancel</button>
-        </div>
+  <div id="hm-label-popup" style="left:{labelPopupPos.x}px; top:{labelPopupPos.y}px" onclick={(e) => e.stopPropagation()}>
+    <p class="hm-popup-title">What's wrong here?</p>
+    <input
+      id="hm-label-input"
+      type="text"
+      placeholder="e.g. missing alt tag, unclosed div..."
+      bind:value={labelValue}
+      onkeydown={onLabelKeydown}
+    />
+
+    <p class="hm-popup-title" style="margin-top:8px;">Color</p>
+    <div class="hm-color-row">
+      {#each ['#ef4444', '#f59e0b', '#3b82f6', '#a78bfa', '#22c55e'] as color}
+        <button
+          class="hm-color-swatch"
+          aria-label="color-label"
+          style="background:{color}; outline: {selectedColor === color ? '2px solid white' : 'none'}"
+          onclick={() => selectedColor = color}
+        ></button>
+      {/each}
+      <input
+        type="color"
+        class="hm-color-picker"
+        bind:value={selectedColor}
+        title="Custom color"
+      />
     </div>
+
+    <div class="hm-popup-actions">
+      <button onclick={confirmMark}>Mark it</button>
+      <button onclick={() => showLabelPopup = false}>Cancel</button>
+    </div>
+  </div>
 {/if}
 
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 {#if showEditPopup}
     <div
         id="hm-edit-popup"
         style="left:{editPopupPos.x}px; top:{editPopupPos.y}px"
+        onclick={(e) => e.stopPropagation()}
     >
         <div class="hm-edit-header">
             <span class="hm-popup-title">
