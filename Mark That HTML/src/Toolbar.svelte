@@ -504,7 +504,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 {#if showLabelPopup}
-  <div id="hm-label-popup" style="left:{labelPopupPos.x}px; top:{labelPopupPos.y}px" onclick={(e) => e.stopPropagation()}>
+  <div id="hm-label-popup" style="left:{labelPopupPos.x}px; top:{labelPopupPos.y}px" onmousedown={(e) => e.stopPropagation()} onclick={(e) => e.stopPropagation()}>
     <p class="hm-popup-title">What's wrong here?</p>
     <input
       id="hm-label-input"
@@ -516,13 +516,19 @@
 
     <p class="hm-popup-title" style="margin-top:8px;">Color</p>
     <div class="hm-color-row">
-      {#each ['#ef4444', '#f59e0b', '#3b82f6', '#a78bfa', '#22c55e'] as color}
-        <button
-          class="hm-color-swatch"
-          aria-label="color-label"
-          style="background:{color}; outline: {selectedColor === color ? '2px solid white' : 'none'}"
-          onclick={() => selectedColor = color}
-        ></button>
+        {#each [
+            { color: '#ef4444', label: 'Error' },
+            { color: '#f59e0b', label: 'Warning' },
+            { color: '#3b82f6', label: 'Note' },
+            { color: '#a78bfa', label: 'Question' },
+            { color: '#22c55e', label: 'Fixed' },
+        ] as preset}
+            <button
+                class="hm-color-swatch"
+                title={preset.label}
+                style="background:{preset.color}; outline: {selectedColor === preset.color ? '2px solid white' : 'none'}"
+                onclick={() => selectedColor = preset.color}
+            ></button>
       {/each}
       <input
         type="color"
@@ -545,6 +551,7 @@
     <div
         id="hm-edit-popup"
         style="left:{editPopupPos.x}px; top:{editPopupPos.y}px"
+        onmousedown={(e) => e.stopPropagation()}
         onclick={(e) => e.stopPropagation()}
     >
         <div class="hm-edit-header">
