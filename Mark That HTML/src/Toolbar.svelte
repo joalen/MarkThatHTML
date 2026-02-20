@@ -1,0 +1,509 @@
+<script lang="ts">
+    // ── State (Svelte 5: let → $state) ──
+    let markMode = $state(false);
+    let editMode = $state(false);
+    let markedElements = $state([]);
+    let hoveredEl = $state(null);
+    let pendingEl = $state(null);
+    let editingEl = $state(null);
+    let editType = $state("innerHTML");
+    let editValue = $state("");
+    let editError = $state(false);
+    let labelValue = $state("");
+    let showLabelPopup = $state(false);
+    let showEditPopup = $state(false);
+    let labelPopupPos = $state({ x: 0, y: 0 });
+    let editPopupPos = $state({ x: 0, y: 0 });
+
+    let history = $state([]);
+    let redoStack = $state([]);
+
+    const STORAGE_KEY = `hm_marks_${location.hostname}${location.pathname}`;
+
+    let toolbar: HTMLDivElement;
+    let dragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let toolbarLeft = $state("50%");
+    let toolbarTop = $state("20px");
+    let toolbarTransform = $state("translateX(-50%)");
+
+    // ── Derived (Svelte 5: $: → $derived) ──
+    let undoDisabled = $derived(history.length === 0);
+    let redoDisabled = $derived(redoStack.length === 0);
+    let markedCount = $derived(markedElements.length);
+
+    // ── Lifecycle (Svelte 5: onMount → $effect) ──
+    $effect(() => {
+        try {
+            console.log("Toolbar mounted");
+            document.addEventListener("mousemove", onMouseMove);
+            document.addEventListener("mouseup", onMouseUp);
+            document.addEventListener("mouseover", onHover);
+            document.addEventListener("mouseout", onHoverOut);
+            document.addEventListener("click", onClick, true);
+            document.addEventListener("keydown", onKeyDown);
+            restore();
+
+            return () => {
+                document.removeEventListener("mousemove", onMouseMove);
+                document.removeEventListener("mouseup", onMouseUp);
+                document.removeEventListener("mouseover", onHover);
+                document.removeEventListener("mouseout", onHoverOut);
+                document.removeEventListener("click", onClick, true);
+                document.removeEventListener("keydown", onKeyDown);
+            };
+        } catch (err) {
+            console.error("effect crashed:", err);
+        }
+    });
+
+    function onMouseMove(e) {
+        if (!dragging) return;
+        toolbarTransform = "none";
+        toolbarLeft = `${e.clientX - dragOffsetX}px`;
+        toolbarTop = `${e.clientY - dragOffsetY}px`;
+    }
+
+    function onMouseUp() {
+        dragging = false;
+    }
+
+    function startDrag(e) {
+        if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT")
+            return;
+        if (!toolbar) return;
+        dragging = true;
+        const rect = toolbar.getBoundingClientRect();
+        dragOffsetX = e.clientX - rect.left;
+        dragOffsetY = e.clientY - rect.top;
+    }
+
+    function onHover(e) {
+        if (!markMode && !editMode) return;
+        if (isUIElement(e.target)) return;
+        if (hoveredEl) hoveredEl.classList.remove("hm-hover-outline");
+        hoveredEl = e.target;
+        hoveredEl.classList.add("hm-hover-outline");
+    }
+
+    function onHoverOut(e) {
+        if (!markMode && !editMode) return;
+        e.target.classList.remove("hm-hover-outline");
+    }
+
+    function onClick(e) {
+        if (!markMode && !editMode) return;
+        if (isUIElement(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const el = e.target;
+        el.classList.remove("hm-hover-outline");
+
+        if (editMode) {
+            openEditPopup(el, e.clientX, e.clientY);
+            return;
+        }
+
+        if (el.classList.contains("hm-marked")) {
+            const entry = markedElements.find((m) => m.el === el);
+            el.classList.remove("hm-marked");
+            el.querySelector(".hm-badge")?.remove();
+            markedElements = markedElements.filter((m) => m.el !== el);
+            pushHistory({ type: "unmark", el, label: entry?.label });
+            persist();
+            return;
+        }
+
+        pendingEl = el;
+        labelValue = "";
+        labelPopupPos = {
+            x: Math.min(e.clientX, window.innerWidth - 320),
+            y: Math.min(e.clientY + 10, window.innerHeight - 120),
+        };
+        showLabelPopup = true;
+        setTimeout(
+            () => document.getElementById("hm-label-input")?.focus(),
+            50,
+        );
+    }
+
+    function onKeyDown(e) {
+        const isMac = navigator.platform.toUpperCase().includes("MAC");
+        const ctrl = isMac ? e.metaKey : e.ctrlKey;
+        if (!ctrl) return;
+        if (e.key === "z" && !e.shiftKey) {
+            e.preventDefault();
+            performUndo();
+        }
+        if (e.key === "y" || (e.key === "z" && e.shiftKey)) {
+            e.preventDefault();
+            performRedo();
+        }
+    }
+
+    function isUIElement(el) {
+        const ids = ["html-marker-toolbar", "hm-label-popup", "hm-edit-popup"];
+        return ids.some((id) => document.getElementById(id)?.contains(el));
+    }
+
+    function toggleMarkMode() {
+        if (editMode) toggleEditMode(false);
+        markMode = !markMode;
+        document.body.style.cursor = markMode ? "crosshair" : "";
+    }
+
+    function toggleEditMode(on = !editMode) {
+        if (markMode) {
+            markMode = false;
+            document.body.style.cursor = "";
+        }
+        editMode = on;
+        document.body.style.cursor = editMode ? "cell" : "";
+        if (!editMode) showEditPopup = false;
+    }
+
+    function confirmMark() {
+        if (!pendingEl) return;
+        const label = labelValue.trim() || "Broken";
+        applyMarkSilent(pendingEl, label);
+        pushHistory({ type: "mark", el: pendingEl, label });
+        showLabelPopup = false;
+        pendingEl = null;
+    }
+
+    function applyMarkSilent(el, label) {
+        el.classList.add("hm-marked");
+        el._hmLabel = label;
+        const badge = document.createElement("span");
+        badge.className = "hm-badge";
+        badge.textContent = label;
+        el.appendChild(badge);
+        markedElements = [...markedElements, { el, label }];
+        persist();
+    }
+
+    function openEditPopup(el, x, y) {
+        editingEl = el;
+        editType = "innerHTML";
+        editValue = el.innerHTML.trim();
+        editError = false;
+        editPopupPos = {
+            x: Math.min(x, window.innerWidth - 440),
+            y: Math.min(y + 10, window.innerHeight - 300),
+        };
+        showEditPopup = true;
+        setTimeout(
+            () => document.getElementById("hm-edit-textarea")?.focus(),
+            50,
+        );
+    }
+
+    function switchEditType(type) {
+        if (!editingEl || editType === type) return;
+        editType = type;
+        editValue =
+            type === "innerHTML"
+                ? editingEl.innerHTML.trim()
+                : editingEl.outerHTML.trim();
+    }
+
+    function applyEdit() {
+        if (!editingEl) return;
+        try {
+            const before =
+                editType === "innerHTML"
+                    ? editingEl.innerHTML
+                    : editingEl.outerHTML;
+            if (editType === "innerHTML") {
+                editingEl.innerHTML = editValue;
+                pushHistory({
+                    type: "edit",
+                    el: editingEl,
+                    editType: "innerHTML",
+                    before,
+                    after: editValue,
+                });
+            } else {
+                const temp = document.createElement("div");
+                temp.innerHTML = editValue;
+                const newEl = temp.firstElementChild;
+                if (newEl) {
+                    editingEl.parentNode.replaceChild(newEl, editingEl);
+                    pushHistory({
+                        type: "edit",
+                        el: newEl,
+                        editType: "outerHTML",
+                        before,
+                        after: editValue,
+                    });
+                    editingEl = newEl;
+                }
+            }
+            showEditPopup = false;
+            editError = false;
+        } catch (_) {
+            editError = true;
+        }
+    }
+
+    function pushHistory(entry) {
+        history.push(entry);
+        redoStack.length = 0;
+    }
+
+    function performUndo() {
+        const entry = history.pop();
+        if (!entry) return;
+        redoStack.push(entry);
+        if (entry.type === "mark") {
+            entry.el.classList.remove("hm-marked");
+            entry.el.querySelector(".hm-badge")?.remove();
+            markedElements = markedElements.filter((m) => m.el !== entry.el);
+            persist();
+        } else if (entry.type === "unmark") {
+            applyMarkSilent(entry.el, entry.label);
+        } else if (entry.type === "edit") {
+            if (entry.editType === "innerHTML") {
+                entry.el.innerHTML = entry.before;
+            } else {
+                const temp = document.createElement("div");
+                temp.innerHTML = entry.before;
+                const restored = temp.firstElementChild;
+                if (restored)
+                    entry.el.parentNode.replaceChild(restored, entry.el);
+            }
+        }
+    }
+
+    function performRedo() {
+        const entry = redoStack.pop();
+        if (!entry) return;
+        history.push(entry);
+        if (entry.type === "mark") {
+            applyMarkSilent(entry.el, entry.label);
+        } else if (entry.type === "unmark") {
+            entry.el.classList.remove("hm-marked");
+            entry.el.querySelector(".hm-badge")?.remove();
+            markedElements = markedElements.filter((m) => m.el !== entry.el);
+            persist();
+        } else if (entry.type === "edit") {
+            if (entry.editType === "innerHTML") {
+                entry.el.innerHTML = entry.after;
+            } else {
+                const temp = document.createElement("div");
+                temp.innerHTML = entry.after;
+                const newEl = temp.firstElementChild;
+                if (newEl) entry.el.parentNode.replaceChild(newEl, entry.el);
+            }
+        }
+    }
+
+    function persist() {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(
+                markedElements.map(({ el, label }) => ({
+                    selector: getSelector(el),
+                    label,
+                })),
+            ),
+        );
+    }
+
+    function restore() {
+        try {
+            JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").forEach(
+                ({ selector, label }) => {
+                    const el = document.querySelector(selector);
+                    if (el) applyMarkSilent(el, label);
+                },
+            );
+        } catch (_) {}
+    }
+
+    function getSelector(el) {
+        if (el.id) return `#${el.id}`;
+        const path = [];
+        let current = el;
+        while (current && current.nodeType === Node.ELEMENT_NODE) {
+            let selector = current.nodeName.toLowerCase();
+            if (current.id) {
+                selector += `#${current.id}`;
+                path.unshift(selector);
+                break;
+            }
+            let sib = current;
+            let nth = 1;
+            while ((sib = sib.previousElementSibling)) {
+                if (sib.nodeName === current.nodeName) nth++;
+            }
+            if (nth > 1) selector += `:nth-of-type(${nth})`;
+            path.unshift(selector);
+            current = current.parentNode;
+        }
+        return path.join(" > ");
+    }
+
+    function clearAll() {
+        markedElements.forEach(({ el }) => {
+            el.classList.remove("hm-marked");
+            el.querySelector(".hm-badge")?.remove();
+        });
+        markedElements = [];
+        persist();
+    }
+
+    function closeExtension() {
+        clearAll();
+        if (hoveredEl) hoveredEl.classList.remove("hm-hover-outline");
+        document.body.style.cursor = "";
+        document.getElementById("html-marker-toolbar")?.remove();
+    }
+
+    function exportHTML() {
+        const injected = markedElements.map(({ el, label }, i) => {
+            const comment = document.createComment(` ❌ [${i + 1}]: ${label} `);
+            el.parentNode.insertBefore(comment, el);
+            return comment;
+        });
+        const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        injected.forEach((c) => c.parentNode.removeChild(c));
+        download("marked-page.html", html, "text/html");
+    }
+
+    function exportJSON() {
+        const data = markedElements.map(({ el, label }, i) => ({
+            index: i + 1,
+            label,
+            selector: getSelector(el),
+            tagName: el.tagName.toLowerCase(),
+            innerHTML: el.innerHTML.slice(0, 200),
+        }));
+        download(
+            "marked-page.json",
+            JSON.stringify(data, null, 2),
+            "application/json",
+        );
+    }
+
+    function download(filename, content, type) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([content], { type }));
+        a.download = filename;
+        a.click();
+    }
+
+    function onLabelKeydown(e) {
+        if (e.key === "Enter") confirmMark();
+        if (e.key === "Escape") showLabelPopup = false;
+    }
+
+    function onEditKeydown(e) {
+        if (e.key === "Escape") showEditPopup = false;
+        if (e.key === "Tab") {
+            e.preventDefault();
+            const ta = e.target;
+            const s = ta.selectionStart;
+            editValue =
+                editValue.substring(0, s) + "  " + editValue.substring(s);
+            setTimeout(() => {
+                ta.selectionStart = ta.selectionEnd = s + 2;
+            }, 0);
+        }
+    }
+</script>
+
+<div
+    id="html-marker-toolbar"
+    role="toolbar"
+    tabindex="0"
+    bind:this={toolbar}
+    onmousedown={startDrag}
+    style="left:{toolbarLeft}; top:{toolbarTop}; transform:{toolbarTransform}"
+>
+    <span class="hm-label">Mark That HTML!</span>
+
+    <button class:active={markMode} onclick={toggleMarkMode}>
+        {markMode ? "✕ Stop Marking" : "Mark Mode"}
+    </button>
+
+    <button class:active={editMode} onclick={() => toggleEditMode()}>
+        {editMode ? "✕ Stop Editing" : "Edit Mode"}
+    </button>
+
+    <button
+        onclick={performUndo}
+        disabled={undoDisabled}
+        style="opacity:{undoDisabled ? 0.4 : 1}">↩ Undo</button
+    >
+    <button
+        onclick={performRedo}
+        disabled={redoDisabled}
+        style="opacity:{redoDisabled ? 0.4 : 1}">↪ Redo</button
+    >
+    <button onclick={clearAll}>Clear All</button>
+    <button onclick={exportHTML}>Export HTML</button>
+    <button onclick={exportJSON}>Export JSON</button>
+
+    <span class="hm-count">{markedCount} marked</span>
+    <button class="hm-close" onclick={closeExtension}>✕</button>
+</div>
+
+{#if showLabelPopup}
+    <div
+        id="hm-label-popup"
+        style="left:{labelPopupPos.x}px; top:{labelPopupPos.y}px"
+    >
+        <p class="hm-popup-title">What's wrong here?</p>
+        <input
+            id="hm-label-input"
+            type="text"
+            placeholder="e.g. missing alt tag, unclosed div..."
+            bind:value={labelValue}
+            onkeydown={onLabelKeydown}
+        />
+        <div class="hm-popup-actions">
+            <button onclick={confirmMark}>Mark it</button>
+            <button onclick={() => (showLabelPopup = false)}>Cancel</button>
+        </div>
+    </div>
+{/if}
+
+{#if showEditPopup}
+    <div
+        id="hm-edit-popup"
+        style="left:{editPopupPos.x}px; top:{editPopupPos.y}px"
+    >
+        <div class="hm-edit-header">
+            <span class="hm-popup-title">
+                {editError
+                    ? "⚠ Invalid HTML"
+                    : `Edit <${editingEl?.tagName.toLowerCase()}>${editType === "outerHTML" ? " (full)" : ""}`}
+            </span>
+            <div class="hm-edit-toggle">
+                <button
+                    class:active={editType === "innerHTML"}
+                    onclick={() => switchEditType("innerHTML")}
+                    >innerHTML</button
+                >
+                <button
+                    class:active={editType === "outerHTML"}
+                    onclick={() => switchEditType("outerHTML")}
+                    >outerHTML</button
+                >
+            </div>
+        </div>
+        <textarea
+            id="hm-edit-textarea"
+            spellcheck="false"
+            bind:value={editValue}
+            onkeydown={onEditKeydown}
+        ></textarea>
+        <div class="hm-popup-actions">
+            <button onclick={applyEdit}>Apply</button>
+            <button onclick={() => (showEditPopup = false)}>Cancel</button>
+        </div>
+    </div>
+{/if}

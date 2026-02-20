@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Mark That HTML",
+  "version": "2.0",
+  "description": "Annotate HTML elements on any webpage + modify in-place HTML for quick prototyping",
+  "permissions": ["scripting", "activeTab", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Toggle HTML Marker"
+  }
+}
