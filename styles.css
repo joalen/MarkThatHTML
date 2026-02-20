@@ -82,6 +82,67 @@
     pointer-events: none;
   }
   
+  #hm-edit-popup {
+    position: fixed;
+    z-index: 9999999;
+    background: #1e1e2e;
+    border: 1px solid #3a3a55;
+    border-radius: 10px;
+    padding: 12px;
+    width: 420px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    font-family: sans-serif;
+  }
+  
+  .hm-edit-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  
+  .hm-edit-toggle {
+    display: flex;
+    gap: 4px;
+  }
+  
+  .hm-edit-toggle button {
+    background: #2d2d44;
+    color: #888;
+    border: 1px solid #4a4a66;
+    border-radius: 6px;
+    padding: 3px 10px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  
+  .hm-edit-toggle button.active {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #fff;
+  }
+  
+  #hm-edit-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    height: 180px;
+    background: #12121f;
+    border: 1px solid #4a4a66;
+    border-radius: 6px;
+    color: #e2e2ff;
+    padding: 8px;
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    outline: none;
+    resize: vertical;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+  
+  #hm-edit-textarea:focus {
+    border-color: #7c3aed;
+  }
+  
   #hm-label-popup {
     position: fixed;
     z-index: 9999999;

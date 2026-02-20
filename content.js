@@ -2,9 +2,12 @@ window.__htmlMarkerInit = function () {
     if (document.getElementById('html-marker-toolbar')) return;
   
     let markMode = false;
+    let editMode = false;
     let markedElements = [];
     let hoveredEl = null;
     let pendingEl = null;
+    let editingEl = null;
+    let editType = 'innerHTML';
   
     const STORAGE_KEY = `hm_marks_${location.hostname}${location.pathname}`;
   
@@ -13,6 +16,7 @@ window.__htmlMarkerInit = function () {
     toolbar.innerHTML = `
       <span class="hm-label">HTML Marker</span>
       <button id="hm-toggle">Mark Mode</button>
+      <button id="hm-edit-mode">Edit Mode</button>
       <button id="hm-undo">↩ Undo</button>
       <button id="hm-clear">Clear All</button>
       <button id="hm-export-html">Export HTML</button>
@@ -34,15 +38,41 @@ window.__htmlMarkerInit = function () {
     labelPopup.style.display = 'none';
     document.body.appendChild(labelPopup);
   
-    const toggleBtn     = document.getElementById('hm-toggle');
-    const undoBtn       = document.getElementById('hm-undo');
-    const clearBtn      = document.getElementById('hm-clear');
+    const editPopup = document.createElement('div');
+    editPopup.id = 'hm-edit-popup';
+    editPopup.innerHTML = `
+      <div class="hm-edit-header">
+        <span class="hm-popup-title" id="hm-edit-title">Edit Element</span>
+        <div class="hm-edit-toggle">
+          <button id="hm-type-inner" class="active">Content (innerHTML)</button>
+          <button id="hm-type-outer">Element (outerHTML)</button>
+        </div>
+      </div>
+      <textarea id="hm-edit-textarea" spellcheck="false"></textarea>
+      <div class="hm-popup-actions">
+        <button id="hm-edit-confirm">Apply</button>
+        <button id="hm-edit-cancel">Cancel</button>
+      </div>
+    `;
+    editPopup.style.display = 'none';
+    document.body.appendChild(editPopup);
+  
+    const toggleBtn    = document.getElementById('hm-toggle');
+    const editModeBtn  = document.getElementById('hm-edit-mode');
+    const undoBtn      = document.getElementById('hm-undo');
+    const clearBtn     = document.getElementById('hm-clear');
     const exportHtmlBtn = document.getElementById('hm-export-html');
     const exportJsonBtn = document.getElementById('hm-export-json');
-    const countEl       = document.getElementById('hm-count');
-    const labelInput    = document.getElementById('hm-label-input');
-    const labelConfirm  = document.getElementById('hm-label-confirm');
-    const labelCancel   = document.getElementById('hm-label-cancel');
+    const countEl      = document.getElementById('hm-count');
+    const labelInput   = document.getElementById('hm-label-input');
+    const labelConfirm = document.getElementById('hm-label-confirm');
+    const labelCancel  = document.getElementById('hm-label-cancel');
+    const editTextarea = document.getElementById('hm-edit-textarea');
+    const editConfirm  = document.getElementById('hm-edit-confirm');
+    const editCancel   = document.getElementById('hm-edit-cancel');
+    const editTitle    = document.getElementById('hm-edit-title');
+    const typeInner    = document.getElementById('hm-type-inner');
+    const typeOuter    = document.getElementById('hm-type-outer');
   
     let dragging = false;
     let dragOffsetX = 0;
@@ -65,11 +95,29 @@ window.__htmlMarkerInit = function () {
     document.addEventListener('mouseup', () => { dragging = false; });
   
     toggleBtn.addEventListener('click', () => {
+      if (editMode) toggleEditMode(false);
       markMode = !markMode;
       toggleBtn.classList.toggle('active', markMode);
       toggleBtn.textContent = markMode ? '✕ Stop Marking' : 'Mark Mode';
       document.body.style.cursor = markMode ? 'crosshair' : '';
     });
+  
+    editModeBtn.addEventListener('click', () => {
+      if (markMode) {
+        markMode = false;
+        toggleBtn.classList.remove('active');
+        toggleBtn.textContent = 'Mark Mode';
+      }
+      toggleEditMode(!editMode);
+    });
+  
+    function toggleEditMode(on) {
+      editMode = on;
+      editModeBtn.classList.toggle('active', editMode);
+      editModeBtn.textContent = editMode ? '✕ Stop Editing' : 'Edit Mode';
+      document.body.style.cursor = editMode ? 'cell' : '';
+      if (!editMode) hideEditPopup();
+    }
   
     undoBtn.addEventListener('click', () => {
       const last = markedElements.pop();
@@ -99,25 +147,60 @@ window.__htmlMarkerInit = function () {
       if (e.key === 'Escape') hideLabelPopup();
     });
   
+    typeInner.addEventListener('click', () => {
+      if (!editingEl || editType === 'innerHTML') return;
+      editType = 'innerHTML';
+      typeInner.classList.add('active');
+      typeOuter.classList.remove('active');
+      editTitle.textContent = `Edit <${editingEl.tagName.toLowerCase()}>`;
+      editTextarea.value = formatHTML(editingEl.innerHTML);
+    });
+  
+    typeOuter.addEventListener('click', () => {
+      if (!editingEl || editType === 'outerHTML') return;
+      editType = 'outerHTML';
+      typeOuter.classList.add('active');
+      typeInner.classList.remove('active');
+      editTitle.textContent = `Edit <${editingEl.tagName.toLowerCase()}> (full)`;
+      editTextarea.value = formatHTML(editingEl.outerHTML);
+    });
+  
+    editConfirm.addEventListener('click', applyEdit);
+    editCancel.addEventListener('click', hideEditPopup);
+    editTextarea.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideEditPopup();
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = editTextarea.selectionStart;
+        editTextarea.value = editTextarea.value.substring(0, s) + '  ' + editTextarea.value.substring(s);
+        editTextarea.selectionStart = editTextarea.selectionEnd = s + 2;
+      }
+    });
+  
     document.addEventListener('mouseover', (e) => {
-      if (!markMode || toolbar.contains(e.target) || labelPopup.contains(e.target)) return;
+      if ((!markMode && !editMode) || toolbar.contains(e.target) || labelPopup.contains(e.target) || editPopup.contains(e.target)) return;
       if (hoveredEl) hoveredEl.classList.remove('hm-hover-outline');
       hoveredEl = e.target;
       hoveredEl.classList.add('hm-hover-outline');
     });
   
     document.addEventListener('mouseout', (e) => {
-      if (!markMode) return;
+      if (!markMode && !editMode) return;
       e.target.classList.remove('hm-hover-outline');
     });
   
     document.addEventListener('click', (e) => {
-      if (!markMode || toolbar.contains(e.target) || labelPopup.contains(e.target)) return;
+      if ((!markMode && !editMode) || toolbar.contains(e.target) || labelPopup.contains(e.target) || editPopup.contains(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
   
       const el = e.target;
       el.classList.remove('hm-hover-outline');
+  
+      if (editMode) {
+        openEditPopup(el, e.clientX, e.clientY);
+        return;
+      }
   
       if (el.classList.contains('hm-marked')) {
         el.classList.remove('hm-marked');
@@ -135,6 +218,48 @@ window.__htmlMarkerInit = function () {
       labelInput.value = '';
       labelInput.focus();
     }, true);
+  
+    function openEditPopup(el, x, y) {
+      editingEl = el;
+      editType = 'innerHTML';
+      typeInner.classList.add('active');
+      typeOuter.classList.remove('active');
+      editTitle.textContent = `Edit <${el.tagName.toLowerCase()}>`;
+      editTextarea.value = formatHTML(el.innerHTML);
+      editPopup.style.display = 'block';
+      editPopup.style.left = `${Math.min(x, window.innerWidth - 440)}px`;
+      editPopup.style.top  = `${Math.min(y + 10, window.innerHeight - 300)}px`;
+      setTimeout(() => editTextarea.focus(), 50);
+    }
+  
+    function hideEditPopup() {
+      editPopup.style.display = 'none';
+      editingEl = null;
+    }
+  
+    function applyEdit() {
+      if (!editingEl) return;
+      try {
+        if (editType === 'innerHTML') {
+          editingEl.innerHTML = editTextarea.value;
+        } else {
+          const temp = document.createElement('div');
+          temp.innerHTML = editTextarea.value;
+          const newEl = temp.firstElementChild;
+          if (newEl) {
+            editingEl.parentNode.replaceChild(newEl, editingEl);
+            editingEl = newEl;
+          }
+        }
+        hideEditPopup();
+      } catch (err) {
+        editTitle.textContent = '⚠ Invalid HTML';
+      }
+    }
+  
+    function formatHTML(html) {
+      return html.trim();
+    }
   
     function hideLabelPopup() {
       labelPopup.style.display = 'none';
@@ -199,7 +324,7 @@ window.__htmlMarkerInit = function () {
   
     function exportHTML() {
       const injected = markedElements.map(({ el, label }, i) => {
-        const comment = document.createComment(`Annotation [${i + 1}]: ${label} `);
+        const comment = document.createComment(`Annotated Comment: [${i + 1}]: ${label} `);
         el.parentNode.insertBefore(comment, el);
         return comment;
       });
