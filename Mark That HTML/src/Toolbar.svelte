@@ -188,17 +188,27 @@
     }
 
     function onKeyDown(e) {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
         const isMac = navigator.platform.toUpperCase().includes("MAC");
         const ctrl = isMac ? e.metaKey : e.ctrlKey;
-        if (!ctrl) return;
-        if (e.key === "z" && !e.shiftKey) {
-            e.preventDefault();
-            performUndo();
+        if (!ctrl)
+        { 
+            switch (e.key.toLowerCase()) {
+                case 'm': toggleMarkMode(); break;
+                case 'e': toggleEditMode(); break;
+                case 'a': toggleAddMode(); break;
+                case 'd': toggleDeleteMode(); break;
+                case 'Escape':
+                    showLabelPopup = false;
+                    showEditPopup = false;
+                    showAddPopup = false;
+                    break;
+            }
+            return;
         }
-        if (e.key === "y" || (e.key === "z" && e.shiftKey)) {
-            e.preventDefault();
-            performRedo();
-        }
+
+        if (e.key === "z" && !e.shiftKey) { e.preventDefault(); performUndo(); }
+        if (e.key === "y" || (e.key === "z" && e.shiftKey)) { e.preventDefault(); performRedo(); }
     }
 
     function isUIElement(el) {
