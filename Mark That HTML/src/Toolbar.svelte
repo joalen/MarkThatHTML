@@ -11,12 +11,13 @@
     import IconPlusRegular from 'phosphor-icons-svelte/IconPlusRegular.svelte';
     import IconCodeRegular from 'phosphor-icons-svelte/IconCodeRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
-
+    import IconUploadSimpleRegular from "phosphor-icons-svelte/IconUploadSimpleRegular.svelte";
+    
     import { markedElements, history, redoStack } from './lib/state.svelte';
     import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, resetModes } from './lib/modes.svelte';
-    import { applyMarkSilent, removeBadge, unmarkElement, clearAll, persist, restore } from './lib/marks';
+    import { applyMarkSilent, unmarkElement, clearAll, restore } from './lib/marks';
     import { pushHistory, performUndo, performRedo } from './lib/history';
-    import { exportHTML, exportJSON } from './lib/export';
+    import { exportHTML, exportJSON, importJSON } from './lib/export';
 
     const colorLabels: Record<string, string> = {
         '#ef4444': 'Errors',
@@ -315,6 +316,14 @@
     }
 </script>
 
+<input
+    id="hm-import-input"
+    type="file"
+    accept=".json"
+    style="display:none"
+    onchange={importJSON}
+/>
+
 <div
     id="html-marker-toolbar"
     role="toolbar"
@@ -396,6 +405,10 @@
             <button onclick={() => { exportJSON(); showExportDropdown = false; }}>
               <span class="icon"><IconBracketsCurlyRegular /></span>
               JSON
+            </button>
+            <button onclick={() => { document.getElementById('hm-import-input')?.click(); showExportDropdown = false; }}>
+                <span class="icon"><IconUploadSimpleRegular /></span>
+                Import JSON
             </button>
           </div>
         {/if}
