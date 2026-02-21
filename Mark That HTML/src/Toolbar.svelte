@@ -435,11 +435,14 @@
 
     function restore() {
         try {
-            JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-            .forEach(({ selector, label, color }) => {
-                const el = document.querySelector(selector);
-                if (el) applyMarkSilent(el, label, color || '#ef4444');
-            });
+            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            if (Array.isArray(parsed)) {
+                parsed.forEach(({ selector, label, color }) => {
+                    if (typeof selector !== 'string' || typeof label !== 'string') return;
+                    const el = document.querySelector(selector);
+                    if (el) applyMarkSilent(el, label, color || '#ef4444');
+                });
+            }
         } catch (_) {}
     }
 
