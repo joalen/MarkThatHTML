@@ -12,6 +12,14 @@
     import IconCodeRegular from 'phosphor-icons-svelte/IconCodeRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
 
+    let colorLabels = {
+        '#ef4444': 'Errors',
+        '#f59e0b': 'Warnings',
+        '#3b82f6': 'Notes',
+        '#a78bfa': 'Questions',
+        '#22c55e': 'Fixed',
+    };
+
     let markMode = $state(false);
     let editMode = $state(false);
     let deleteMode = $state(false);
@@ -64,7 +72,13 @@
 
     let undoDisabled = $derived(history.length === 0);
     let redoDisabled = $derived(redoStack.length === 0);
-    let markedCount = $derived(markedElements.length);
+    let markCounts = $derived.by(() => {
+        const counts = {};
+        markedElements.forEach(({ color }) => {
+            counts[color] = (counts[color] || 0) + 1;
+        });
+        return counts;
+    });
 
     $effect(() => {
         try {
@@ -371,6 +385,8 @@
         redoStack.push(entry);
         if (entry.type === "mark") {
             entry.el.classList.remove("hm-marked");
+            entry.el.style.outline = '';
+            entry.el.style.outlineOffset = '';
             entry.el.querySelector(".hm-badge")?.remove();
             markedElements = markedElements.filter((m) => m.el !== entry.el);
             persist();
@@ -409,6 +425,8 @@
             applyMarkSilent(entry.el, entry.label);
         } else if (entry.type === "unmark") {
             entry.el.classList.remove("hm-marked");
+            entry.el.style.outline = '';
+            entry.el.style.outlineOffset = '';
             entry.el.querySelector(".hm-badge")?.remove();
             markedElements = markedElements.filter((m) => m.el !== entry.el);
             persist();
@@ -671,7 +689,17 @@
         {/if}
     </div>
 
-    <span class="hm-count">{markedCount} marked</span>
+    <span class="hm-count">
+        {#if markedElements.length === 0}
+            0 marked
+        {:else}
+            {#each Object.entries(markCounts) as [color, count]}
+                <span class="hm-count-pip" style="background:{color}" title={colorLabels[color] || 'Custom'}>
+                    {count}
+                </span>
+            {/each}
+        {/if}
+    </span>
     <button class="hm-close" onclick={closeExtension}>✕</button>
 </div>
 
