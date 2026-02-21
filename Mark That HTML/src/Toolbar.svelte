@@ -8,16 +8,18 @@
     import IconBracketsCurlyRegular from "phosphor-icons-svelte/IconBracketsCurlyRegular.svelte";
     import IconBracketsAngleRegular from "phosphor-icons-svelte/IconBracketsAngleRegular.svelte";
     import IconTrashRegular from "phosphor-icons-svelte/IconTrashRegular.svelte";
+    import IconPlusRegular from 'phosphor-icons-svelte/IconPlusRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
     
     let markMode = $state(false);
     let editMode = $state(false);
     let deleteMode = $state(false);
-
+    let selectedForDelete = $state([]);
     let _markMode = false;
     let _editMode = false;
     let _deleteMode = false;
-
+    
+    let _selectedForDelete: HTMLElement[] = [];
     $effect(() => { _markMode = markMode; });
     $effect(() => { _editMode = editMode; });
     $effect(() => { _deleteMode = deleteMode; });
@@ -35,6 +37,13 @@
     let labelPopupPos = $state({ x: 0, y: 0 });
     let editPopupPos = $state({ x: 0, y: 0 });
     let selectedColor = $state('#ef4444');
+    let addMode = $state(false);
+    let _addMode = false;
+    let showAddPopup = $state(false);
+    let addPopupPos = $state({ x: 0, y: 0 });
+    let addValue = $state('');
+    let addPosition = $state('before');
+    let addTargetEl = $state(null);
 
     let history = $state([]);
     let redoStack = $state([]);
@@ -101,7 +110,7 @@
     }
 
     function onHover(e) {
-        if (!_markMode && !_editMode && !_deleteMode) return;
+        if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         if (isUIElement(e.target)) return;
         if (hoveredEl) hoveredEl.classList.remove("hm-hover-outline");
         hoveredEl = e.target;
@@ -109,13 +118,13 @@
     }
 
     function onHoverOut(e) {
-        if (!_markMode && !_editMode && !_deleteMode) return;
+        if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         e.target.classList.remove("hm-hover-outline");
     }
 
     function onClick(e) {
         if (!e.target.closest('.hm-dropdown')) showExportDropdown = false;
-        if (!_markMode && !_editMode && !_deleteMode) return;
+        if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         if (isUIElement(e.target)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -132,6 +141,19 @@
 
         if (editMode) {
             openEditPopup(el, e.clientX, e.clientY);
+            return;
+        }
+
+        if (_addMode) {
+            addTargetEl = el;
+            addValue = '';
+            addPosition = 'before';
+            addPopupPos = {
+                x: Math.min(e.clientX, window.innerWidth - 440),
+                y: Math.min(e.clientY + 10, window.innerHeight - 300)
+            };
+            showAddPopup = true;
+            setTimeout(() => document.getElementById('hm-add-textarea')?.focus(), 50);
             return;
         }
 
@@ -173,14 +195,24 @@
     }
 
     function isUIElement(el) {
-        const ids = ["html-marker-toolbar", "hm-label-popup", "hm-edit-popup"];
-        return ids.some((id) => document.getElementById(id)?.contains(el));
+        const ids = ['html-marker-toolbar', 'hm-label-popup', 'hm-edit-popup', 'hm-add-popup'];
+        return ids.some(id => document.getElementById(id)?.contains(el));
     }
 
     function toggleMarkMode() {
         if (editMode) toggleEditMode(false);
         markMode = !markMode;
         document.body.style.cursor = markMode ? "crosshair" : "";
+    }
+
+    function toggleAddMode(on = !addMode) {
+        if (markMode) { markMode = false; _markMode = false; document.body.style.cursor = ''; }
+        if (editMode) { editMode = false; _editMode = false; showEditPopup = false; }
+        if (deleteMode) { deleteMode = false; _deleteMode = false; selectedForDelete.forEach(el => el.style.outline = ''); selectedForDelete = []; }
+        addMode = on;
+        _addMode = on;
+        document.body.style.cursor = addMode ? 'copy' : '';
+        if (!addMode) showAddPopup = false;
     }
 
     function toggleEditMode(on = !editMode) {
@@ -221,6 +253,28 @@
         el.appendChild(badge);
         markedElements = [...markedElements, { el, label, color }];
         persist();
+    }
+
+    function applyAdd() {
+        if (!addTargetEl || !addValue.trim()) return;
+        try {
+            const temp = document.createElement('div');
+            temp.innerHTML = addValue;
+            const newEl = temp.firstElementChild;
+            if (!newEl) return;
+
+            if (addPosition === 'before') {
+            addTargetEl.parentNode.insertBefore(newEl, addTargetEl);
+            } else if (addPosition === 'after') {
+            addTargetEl.parentNode.insertBefore(newEl, addTargetEl.nextSibling);
+            } else if (addPosition === 'inside') {
+            addTargetEl.appendChild(newEl);
+            }
+
+            pushHistory({ type: 'add', el: newEl, parent: newEl.parentNode, nextSibling: newEl.nextSibling });
+            showAddPopup = false;
+            addTargetEl = null;
+        } catch (_) {}
     }
 
     function openEditPopup(el, x, y) {
@@ -319,6 +373,8 @@
                 if (restored)
                     entry.el.parentNode.replaceChild(restored, entry.el);
             }
+        } else if (entry.type === 'add') {
+            entry.el.remove();
         }
     }
 
@@ -343,7 +399,10 @@
                 if (newEl) entry.el.parentNode.replaceChild(newEl, entry.el);
             }
         } else if (entry.type === 'delete') {
-        entry.el.remove();
+            entry.el.remove();
+        } else if (entry.type === 'add') {
+            if (entry.nextSibling) entry.parent.insertBefore(entry.el, entry.nextSibling);
+            else entry.parent.appendChild(entry.el);
         }
     }
 
@@ -491,6 +550,16 @@
         {/if}
     </button>
 
+    <button class:active={addMode} onclick={() => toggleAddMode()}>
+        {#if addMode}
+          <span class="icon"><IconXRegular /></span>
+          Stop Adding
+        {:else}
+          <span class="icon"><IconPlusRegular /></span>
+          Add
+        {/if}
+    </button>
+
     <button class:active={deleteMode} onclick={() => toggleDeleteMode()}>
         {#if deleteMode}
           <span class="icon"><IconXRegular /></span>
@@ -622,4 +691,44 @@
             <button onclick={() => (showEditPopup = false)}>Cancel</button>
         </div>
     </div>
+{/if}
+
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+{#if showAddPopup}
+  <div
+    id="hm-add-popup"
+    style="left:{addPopupPos.x}px; top:{addPopupPos.y}px"
+    onmousedown={(e) => e.stopPropagation()}
+    onclick={(e) => e.stopPropagation()}
+  >
+    <div class="hm-edit-header">
+      <span class="hm-popup-title">Add HTML</span>
+      <div class="hm-edit-toggle">
+        <button class:active={addPosition === 'before'} onclick={() => addPosition = 'before'}>Before</button>
+        <button class:active={addPosition === 'after'} onclick={() => addPosition = 'after'}>After</button>
+        <button class:active={addPosition === 'inside'} onclick={() => addPosition = 'inside'}>Inside</button>
+      </div>
+    </div>
+    <textarea
+      id="hm-add-textarea"
+      spellcheck="false"
+      placeholder="<div>Your HTML here</div>"
+      bind:value={addValue}
+      onkeydown={(e) => {
+        if (e.key === 'Escape') showAddPopup = false;
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const ta = e.target as HTMLTextAreaElement;
+            const s = ta.selectionStart;
+            addValue = addValue.substring(0, s) + '  ' + addValue.substring(s);
+            setTimeout(() => { ta.selectionStart = ta.selectionEnd = s + 2; }, 0);
+        }
+    }}
+    ></textarea>
+    <div class="hm-popup-actions">
+      <button onclick={applyAdd}>Add it</button>
+      <button onclick={() => showAddPopup = false}>Cancel</button>
+    </div>
+  </div>
 {/if}

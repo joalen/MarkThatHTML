@@ -252,3 +252,36 @@
   background: none !important;
   min-width: unset !important;
 }
+
+#hm-add-popup {
+  position: fixed;
+  z-index: 9999999;
+  background: #1e1e2e;
+  border: 1px solid #3a3a55;
+  border-radius: 10px;
+  padding: 12px;
+  width: 420px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  font-family: sans-serif;
+}
+
+#hm-add-popup textarea {
+  width: 100%;
+  box-sizing: border-box;
+  height: 180px;
+  background: #12121f;
+  border: 1px solid #4a4a66;
+  border-radius: 6px;
+  color: #e2e2ff;
+  padding: 8px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  outline: none;
+  resize: vertical;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+#hm-add-popup textarea:focus {
+  border-color: #7c3aed;
+}
