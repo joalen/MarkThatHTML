@@ -12,12 +12,14 @@
     import IconCodeRegular from 'phosphor-icons-svelte/IconCodeRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
     import IconUploadSimpleRegular from "phosphor-icons-svelte/IconUploadSimpleRegular.svelte";
-    
+    import IconListRegular from "phosphor-icons-svelte/IconListRegular.svelte";
+
     import { markedElements, history, redoStack } from './lib/state.svelte';
     import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, resetModes } from './lib/modes.svelte';
     import { applyMarkSilent, unmarkElement, clearAll, restore } from './lib/marks';
     import { pushHistory, performUndo, performRedo } from './lib/history';
     import { exportHTML, exportJSON, importJSON } from './lib/export';
+    import MarkListPanel from './MarkListPanel.svelte';
 
     const colorLabels: Record<string, string> = {
         '#ef4444': 'Errors',
@@ -33,6 +35,7 @@
     let showLabelPopup = $state(false);
     let showEditPopup = $state(false);
     let showAddPopup = $state(false);
+    let showMarkList = $state(false);
     let labelPopupPos = $state({ x: 0, y: 0 });
     let editPopupPos = $state({ x: 0, y: 0 });
     let addPopupPos = $state({ x: 0, y: 0 });
@@ -391,6 +394,10 @@
     </button>
 
     <button onclick={clearAll}><span><IconEraserRegular /></span>Clear All</button>
+    <button onclick={() => showMarkList = !showMarkList}>
+        <span class="icon"><IconListRegular /></span>
+        Marks
+    </button>
     <div class="hm-dropdown">
         <button onclick={() => showExportDropdown = !showExportDropdown}>
           <span class="icon"><IconExportRegular /></span>
@@ -551,4 +558,8 @@
       <button onclick={() => showAddPopup = false}>Cancel</button>
     </div>
   </div>
+{/if}
+
+{#if showMarkList}
+    <MarkListPanel onclose={() => showMarkList = false} />
 {/if}

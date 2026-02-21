@@ -356,3 +356,120 @@
 .hm-badge-menu button:hover {
   background: rgba(255,255,255,0.1);
 }
+
+#hm-mark-list-panel {
+  position: fixed;
+  top: 60px;
+  right: 0;
+  width: 280px;
+  max-height: calc(100vh - 80px);
+  background: #1e1e1e;
+  border-radius: 8px 0 0 8px;
+  box-shadow: -4px 4px 20px rgba(0,0,0,0.3);
+  z-index: 999999;
+  overflow-y: auto;
+  color: white;
+  font-family: sans-serif;
+}
+
+.hm-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.hm-panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+}
+
+.hm-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.hm-panel-item:hover {
+  background: rgba(255,255,255,0.05);
+}
+
+.hm-panel-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hm-panel-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hm-panel-label {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hm-panel-tag {
+  font-size: 10px;
+  opacity: 0.5;
+}
+
+.hm-panel-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.hm-panel-actions button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0.5;
+  padding: 2px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+}
+
+.hm-panel-actions button:hover {
+  opacity: 1;
+  background: rgba(255,255,255,0.1);
+}
+
+.hm-panel-empty {
+  padding: 24px 16px;
+  text-align: center;
+  opacity: 0.4;
+  font-size: 12px;
+}
+
+.hm-panel-header button {
+  background: transparent;
+  border: none;
+  color: white;
+  cursor: pointer;
+  opacity: 0.5;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.hm-panel-header button:hover {
+  opacity: 1;
+  background: rgba(255,255,255,0.1);
+}
