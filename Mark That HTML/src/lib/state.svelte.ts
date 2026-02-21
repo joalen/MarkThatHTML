@@ -1,0 +1,32 @@
+import type { ComponentType } from 'svelte';
+
+export type SnapshotEntry = {
+    el: HTMLElement;
+    label: string;
+    color: string;
+};
+
+export type MarkedEntry = {
+    el: HTMLElement;
+    label: string;
+    color: string;
+    badgeRoot: HTMLElement;
+    instance: any;
+};
+
+export type HistoryEntry = {
+    type: 'mark' | 'unmark' | 'delete' | 'edit' | 'add' | 'clear-all';
+    el?: HTMLElement;
+    label?: string;
+    color?: string;
+    parent?: HTMLElement;
+    nextSibling?: ChildNode | null;
+    editType?: 'innerHTML' | 'outerHTML';
+    before?: string;
+    after?: string;
+    snapshot?: SnapshotEntry[];
+};
+
+export const markedElements = $state<MarkedEntry[]>([]);
+export const history = $state<HistoryEntry[]>([]);
+export const redoStack = $state<HistoryEntry[]>([]);
