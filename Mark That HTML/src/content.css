@@ -62,8 +62,6 @@
 }
 
 .hm-marked {
-  outline: 2px solid #ef4444 !important;
-  outline-offset: 2px !important;
   position: relative;
 }
 

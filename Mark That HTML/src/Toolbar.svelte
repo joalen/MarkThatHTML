@@ -10,7 +10,7 @@
     import IconTrashRegular from "phosphor-icons-svelte/IconTrashRegular.svelte";
     import IconPlusRegular from 'phosphor-icons-svelte/IconPlusRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
-    
+
     let markMode = $state(false);
     let editMode = $state(false);
     let deleteMode = $state(false);
@@ -73,7 +73,6 @@
             document.addEventListener("mouseout", onHoverOut);
             document.addEventListener("click", onClick, true);
             document.addEventListener("keydown", onKeyDown);
-            restore();
 
             return () => {
                 document.removeEventListener("mousemove", onMouseMove);
@@ -87,6 +86,8 @@
             console.error("effect crashed:", err);
         }
     });
+
+    restore();
 
     function onMouseMove(e) {
         if (!dragging) return;
@@ -162,7 +163,7 @@
             el.classList.remove("hm-marked");
             el.querySelector(".hm-badge")?.remove();
             markedElements = markedElements.filter((m) => m.el !== el);
-            pushHistory({ type: "unmark", el, label: entry?.label });
+            pushHistory({ type: "unmark", el, label: entry?.label, color: entry?.color });
             persist();
             return;
         }
@@ -356,7 +357,7 @@
             markedElements = markedElements.filter((m) => m.el !== entry.el);
             persist();
         } else if (entry.type === "unmark") {
-            applyMarkSilent(entry.el, entry.label);
+            applyMarkSilent(entry.el, entry.label, entry.color);
         } else if (entry.type === 'delete') {
             if (entry.nextSibling) {
                 entry.parent.insertBefore(entry.el, entry.nextSibling);
@@ -375,6 +376,10 @@
             }
         } else if (entry.type === 'add') {
             entry.el.remove();
+        } else if (entry.type === 'clear-all') {
+            entry.snapshot.forEach(({ el, label, color }) => {
+                applyMarkSilent(el, label, color);
+            });
         }
     }
 
@@ -403,6 +408,15 @@
         } else if (entry.type === 'add') {
             if (entry.nextSibling) entry.parent.insertBefore(entry.el, entry.nextSibling);
             else entry.parent.appendChild(entry.el);
+        } else if (entry.type === 'clear-all') {
+            entry.snapshot.forEach(({ el }) => {
+                el.classList.remove('hm-marked');
+                el.style.outline = '';
+                el.style.outlineOffset = '';
+                el.querySelector('.hm-badge')?.remove();
+            });
+            markedElements = markedElements.filter(m => !entry.snapshot.find(s => s.el === m.el));
+            persist();
         }
     }
 
@@ -410,9 +424,10 @@
         localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify(
-                markedElements.map(({ el, label }) => ({
+                markedElements.map(({ el, label, color }) => ({
                     selector: getSelector(el),
                     label,
+                    color,
                 })),
             ),
         );
@@ -452,18 +467,47 @@
     }
 
     function clearAll() {
+        if (markedElements.length === 0) return;
+        
+        const snapshot = markedElements.map(({ el, label, color }) => ({ el, label, color }));
+        pushHistory({ type: 'clear-all', snapshot });
+        
         markedElements.forEach(({ el }) => {
-            el.classList.remove("hm-marked");
-            el.querySelector(".hm-badge")?.remove();
+            el.classList.remove('hm-marked');
+            el.style.outline = '';
+            el.style.outlineOffset = '';
+            el.querySelector('.hm-badge')?.remove();
         });
         markedElements = [];
         persist();
     }
 
     function closeExtension() {
+        markMode = false;
+        editMode = false;
+        addMode = false;
+        deleteMode = false;
+        _markMode = false;
+        _editMode = false;
+        _addMode = false;
+        _deleteMode = false;
+
+        showLabelPopup = false;
+        showEditPopup = false;
+        showAddPopup = false;
+        showExportDropdown = false;
+
         clearAll();
         if (hoveredEl) hoveredEl.classList.remove("hm-hover-outline");
         document.body.style.cursor = "";
+
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+        document.removeEventListener("mouseover", onHover);
+        document.removeEventListener("mouseout", onHoverOut);
+        document.removeEventListener("click", onClick, true);
+        document.removeEventListener("keydown", onKeyDown);
+
         document.getElementById("html-marker-toolbar")?.remove();
     }
 
