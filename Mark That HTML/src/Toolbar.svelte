@@ -9,6 +9,7 @@
     import IconBracketsAngleRegular from "phosphor-icons-svelte/IconBracketsAngleRegular.svelte";
     import IconTrashRegular from "phosphor-icons-svelte/IconTrashRegular.svelte";
     import IconPlusRegular from 'phosphor-icons-svelte/IconPlusRegular.svelte';
+    import IconCodeRegular from 'phosphor-icons-svelte/IconCodeRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
 
     let markMode = $state(false);
@@ -18,8 +19,9 @@
     let _markMode = false;
     let _editMode = false;
     let _deleteMode = false;
-    
+    let showModifyDropdown = $state(false);
     let _selectedForDelete: HTMLElement[] = [];
+    
     $effect(() => { _markMode = markMode; });
     $effect(() => { _editMode = editMode; });
     $effect(() => { _deleteMode = deleteMode; });
@@ -124,7 +126,11 @@
     }
 
     function onClick(e) {
-        if (!e.target.closest('.hm-dropdown')) showExportDropdown = false;
+        if (!e.target.closest('.hm-dropdown')) {
+            showExportDropdown = false;
+            if (!editMode && !addMode && !deleteMode) showModifyDropdown = false;
+        }
+
         if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         if (isUIElement(e.target)) return;
         e.preventDefault();
@@ -223,12 +229,14 @@
         }
         editMode = on;
         document.body.style.cursor = editMode ? "cell" : "";
+        if (!editMode && !addMode && !deleteMode) showModifyDropdown = false;
         if (!editMode) showEditPopup = false;
     }
 
     function toggleDeleteMode(on = !deleteMode) {
         if (markMode) { markMode = false; document.body.style.cursor = ''; }
         if (editMode) { editMode = false; showEditPopup = false; }
+        if (!editMode && !addMode && !deleteMode) showModifyDropdown = false;
         deleteMode = on;
         document.body.style.cursor = deleteMode ? 'not-allowed' : '';
     }
@@ -587,35 +595,37 @@
         {/if}
     </button>
 
-    <button class:active={editMode} onclick={() => toggleEditMode()}>
-        {#if editMode}
-            <span class="icon"><IconXRegular /></span>
-            Stop Editing
-        {:else}
-          <span class="icon"><IconFileHtmlRegular /></span>
-          Edit
+    <div class="hm-dropdown">
+        <button 
+            class:active={editMode || addMode || deleteMode}
+            onclick={() => showModifyDropdown = !showModifyDropdown}
+        >
+            <span class="icon"><IconCodeRegular /></span>
+            Modify
+        </button>
+        {#if showModifyDropdown}
+            <div class="hm-dropdown-menu">
+                <button class:active={editMode} onclick={() => toggleEditMode()}>
+                    <span class="icon">
+                        {#if editMode}<IconXRegular />{:else}<IconFileHtmlRegular />{/if}
+                    </span>
+                    {editMode ? 'Stop Editing' : 'Edit'}
+                </button>
+                <button class:active={addMode} onclick={() => toggleAddMode()}>
+                    <span class="icon">
+                        {#if addMode}<IconXRegular />{:else}<IconPlusRegular />{/if}
+                    </span>
+                    {addMode ? 'Stop Adding' : 'Add'}
+                </button>
+                <button class:active={deleteMode} onclick={() => toggleDeleteMode()}>
+                    <span class="icon">
+                        {#if deleteMode}<IconXRegular />{:else}<IconTrashRegular />{/if}
+                    </span>
+                    {deleteMode ? 'Stop Deleting' : 'Delete'}
+                </button>
+            </div>
         {/if}
-    </button>
-
-    <button class:active={addMode} onclick={() => toggleAddMode()}>
-        {#if addMode}
-          <span class="icon"><IconXRegular /></span>
-          Stop Adding
-        {:else}
-          <span class="icon"><IconPlusRegular /></span>
-          Add
-        {/if}
-    </button>
-
-    <button class:active={deleteMode} onclick={() => toggleDeleteMode()}>
-        {#if deleteMode}
-          <span class="icon"><IconXRegular /></span>
-          Stop Deleting
-        {:else}
-          <span class="icon"><IconTrashRegular /></span>
-          Delete
-        {/if}
-    </button>
+    </div>
 
     <button
         onclick={performUndo}
