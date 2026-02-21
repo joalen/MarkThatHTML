@@ -12,6 +12,7 @@ export type MarkedEntry = {
     color: string;
     badgeRoot: HTMLElement;
     instance: any;
+    comments: Comment[];
 };
 
 export type HistoryEntry = {
@@ -30,3 +31,4 @@ export type HistoryEntry = {
 export const markedElements = $state<MarkedEntry[]>([]);
 export const history = $state<HistoryEntry[]>([]);
 export const redoStack = $state<HistoryEntry[]>([]);
+export type Comment = { id: number; text: string; time: string; };

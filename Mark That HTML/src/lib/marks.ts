@@ -2,10 +2,11 @@ import { mount, unmount } from 'svelte';
 import { markedElements, history, redoStack } from './state.svelte';
 import { getSelector, getXPath } from './selectors';
 import Badge from '../Badge.svelte';
+import type { MarkedEntry, Comment } from './state.svelte';
 
 const STORAGE_KEY = `hm_marks_${location.hostname}${location.pathname}`;
 
-export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444') {
+export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444', comments: Comment[] = []) {
     el.classList.add('hm-marked');
     el.style.outline = `2px solid ${color}`;
     el.style.outlineOffset = '2px';
@@ -14,12 +15,22 @@ export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444
     badgeRoot.setAttribute('data-hm-badge-root', 'true');
     el.appendChild(badgeRoot);
 
+    const entry: MarkedEntry = { el, label, color, badgeRoot, instance: null, comments };
+
     const instance = mount(Badge, {
         target: badgeRoot,
-        props: { label, color, el, getSelector, getXPath }
+        props: {
+            label, color, el, getSelector, getXPath,
+            initialComments: comments,
+            onCommentsChange: (updated: Comment[]) => {
+                entry.comments = updated;
+                persist();
+            }
+        }
     });
 
-    markedElements.push({ el, label, color, badgeRoot, instance });
+    entry.instance = instance;
+    markedElements.push(entry);
     persist();
 }
 
@@ -56,10 +67,11 @@ export function clearAll() {
 
 export function persist() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(
-        markedElements.map(({ el, label, color }) => ({
+        markedElements.map(({ el, label, color, comments }) => ({
             selector: getSelector(el),
             label,
             color,
+            comments: comments ?? [],
         }))
     ));
 }
@@ -68,10 +80,10 @@ export function restore() {
     try {
         const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         if (Array.isArray(parsed)) {
-            parsed.forEach(({ selector, label, color }) => {
+            parsed.forEach(({ selector, label, color, comments }) => {
                 if (typeof selector !== 'string' || typeof label !== 'string') return;
                 const el = document.querySelector(selector) as HTMLElement;
-                if (el) applyMarkSilent(el, label, color || '#ef4444');
+                if (el) applyMarkSilent(el, label, color || '#ef4444', comments || []);
             });
         }
     } catch (_) {}

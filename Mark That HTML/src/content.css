@@ -473,3 +473,131 @@
   opacity: 1;
   background: rgba(255,255,255,0.1);
 }
+
+.hm-badge-icon-btn {
+  background: rgba(255,255,255,0.2);
+  border: none;
+  border-radius: 3px;
+  color: white;
+  cursor: pointer;
+  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  pointer-events: all !important;
+}
+
+.hm-badge-icon-btn:hover, .hm-badge-active {
+  background: rgba(255,255,255,0.35);
+}
+
+.hm-comment-count {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hm-comment-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 240px;
+  background: #1e1e1e;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  z-index: 9999999;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: all !important;
+}
+
+.hm-comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.hm-comment-item {
+  background: rgba(255,255,255,0.06);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.hm-comment-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.hm-comment-time {
+  font-size: 10px;
+  opacity: 0.4;
+  color: white;
+}
+
+.hm-comment-delete {
+  background: transparent;
+  border: none;
+  color: white;
+  opacity: 0.4;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  pointer-events: all !important;
+}
+
+.hm-comment-delete:hover { opacity: 1; }
+
+.hm-comment-text {
+  font-size: 11px;
+  color: white;
+  margin: 0;
+  word-break: break-word;
+}
+
+.hm-comment-empty {
+  font-size: 11px;
+  color: white;
+  opacity: 0.3;
+  text-align: center;
+  margin: 8px 0;
+}
+
+.hm-comment-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.hm-comment-input {
+  flex: 1;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  color: white;
+  font-size: 11px;
+  padding: 6px 8px;
+  resize: none;
+  pointer-events: all !important;
+}
+
+.hm-comment-submit {
+  background: rgba(255,255,255,0.15);
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  pointer-events: all !important;
+}
+
+.hm-comment-submit:hover {
+  background: rgba(255,255,255,0.25);
+}
