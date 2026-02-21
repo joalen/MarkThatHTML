@@ -295,3 +295,64 @@
   color: white;
   margin-left: 2px;
 }
+
+.hm-badge {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: white;
+  white-space: nowrap;
+  z-index: 999999;
+  pointer-events: all !important;
+}
+
+.hm-badge-copy-btn {
+  background: rgba(255,255,255,0.2);
+  border: none;
+  border-radius: 3px;
+  color: white;
+  cursor: pointer;
+  padding: 1px 4px;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: all !important;
+}
+
+.hm-badge-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: #1e1e1e;
+  border-radius: 6px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 9999999;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.hm-badge-menu button {
+  background: transparent;
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.hm-badge-menu button:hover {
+  background: rgba(255,255,255,0.1);
+}

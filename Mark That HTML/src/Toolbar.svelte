@@ -11,6 +11,9 @@
     import IconPlusRegular from 'phosphor-icons-svelte/IconPlusRegular.svelte';
     import IconCodeRegular from 'phosphor-icons-svelte/IconCodeRegular.svelte';
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
+    import { mount, unmount } from 'svelte';
+    import Badge from './Badge.svelte';
+
 
     let colorLabels = {
         '#ef4444': 'Errors',
@@ -140,13 +143,14 @@
     }
 
     function onClick(e) {
+        console.log('capture click on:', e.target.className, e.target.tagName);
         if (!e.target.closest('.hm-dropdown')) {
             showExportDropdown = false;
             if (!editMode && !addMode && !deleteMode) showModifyDropdown = false;
         }
 
-        if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         if (isUIElement(e.target)) return;
+        if (!_markMode && !_editMode && !_deleteMode && !_addMode) return;
         e.preventDefault();
         e.stopPropagation();
 
@@ -181,7 +185,7 @@
         if (el.classList.contains("hm-marked")) {
             const entry = markedElements.find((m) => m.el === el);
             el.classList.remove("hm-marked");
-            el.querySelector(".hm-badge")?.remove();
+            removeBadge(entry);
             markedElements = markedElements.filter((m) => m.el !== el);
             pushHistory({ type: "unmark", el, label: entry?.label, color: entry?.color });
             persist();
@@ -227,7 +231,9 @@
 
     function isUIElement(el) {
         const ids = ['html-marker-toolbar', 'hm-label-popup', 'hm-edit-popup', 'hm-add-popup'];
-        return ids.some(id => document.getElementById(id)?.contains(el));
+        return ids.some(id => document.getElementById(id)?.contains(el)) 
+            || el.closest('.hm-badge') !== null
+            || el.closest('[data-hm-copy]') !== null;
     }
 
     function toggleMarkMode() {
@@ -276,18 +282,27 @@
 
     function applyMarkSilent(el, label, color = '#ef4444') {
         el.classList.add('hm-marked');
-        el._hmLabel = label;
         el.style.outline = `2px solid ${color}`;
         el.style.outlineOffset = '2px';
-        const badge = document.createElement('span');
-        badge.className = 'hm-badge';
-        badge.textContent = label;
-        badge.style.background = color;
-        el.appendChild(badge);
-        markedElements = [...markedElements, { el, label, color }];
+
+        const badgeRoot = document.createElement('span');
+        badgeRoot.setAttribute('data-hm-badge-root', 'true');
+        el.appendChild(badgeRoot);
+
+        const instance = mount(Badge, {
+            target: badgeRoot,
+            props: { label, color, el, getSelector, getXPath }
+        });
+
+        markedElements = [...markedElements, { el, label, color, badgeRoot, instance }];
         persist();
     }
 
+    function removeBadge(entry) {
+        if (entry.instance) unmount(entry.instance);
+        entry.badgeRoot?.remove();
+    }
+    
     function applyAdd() {
         if (!addTargetEl || !addValue.trim()) return;
         try {
@@ -387,7 +402,8 @@
             entry.el.classList.remove("hm-marked");
             entry.el.style.outline = '';
             entry.el.style.outlineOffset = '';
-            entry.el.querySelector(".hm-badge")?.remove();
+            const badgeEntry = markedElements.find(m => m.el === entry.el);
+            if (badgeEntry) removeBadge(badgeEntry);
             markedElements = markedElements.filter((m) => m.el !== entry.el);
             persist();
         } else if (entry.type === "unmark") {
@@ -427,7 +443,8 @@
             entry.el.classList.remove("hm-marked");
             entry.el.style.outline = '';
             entry.el.style.outlineOffset = '';
-            entry.el.querySelector(".hm-badge")?.remove();
+            const badgeEntry = markedElements.find(m => m.el === entry.el);
+            if (badgeEntry) removeBadge(badgeEntry);
             markedElements = markedElements.filter((m) => m.el !== entry.el);
             persist();
         } else if (entry.type === "edit") {
@@ -505,18 +522,42 @@
         return path.join(" > ");
     }
 
+    function getXPath(el) {
+        if (el.id) return `//*[@id="${el.id}"]`;
+        const parts = [];
+        let current = el;
+        while (current && current.nodeType === Node.ELEMENT_NODE) {
+            let index = 1;
+            let sib = current.previousElementSibling;
+            while (sib) {
+                if (sib.nodeName === current.nodeName) index++;
+                sib = sib.previousElementSibling;
+            }
+            parts.unshift(`${current.nodeName.toLowerCase()}[${index}]`);
+            current = current.parentNode;
+        }
+        return '/' + parts.join('/');
+    }
+
+    function getTestIdSelector(el) {
+        const testId = el.getAttribute('data-testid') || el.getAttribute('data-cy') || el.getAttribute('data-qa');
+        if (testId) return `[data-testid="${testId}"]`;
+        return null;
+    }
+
     function clearAll() {
         if (markedElements.length === 0) return;
         
         const snapshot = markedElements.map(({ el, label, color }) => ({ el, label, color }));
         pushHistory({ type: 'clear-all', snapshot });
         
-        markedElements.forEach(({ el }) => {
-            el.classList.remove('hm-marked');
-            el.style.outline = '';
-            el.style.outlineOffset = '';
-            el.querySelector('.hm-badge')?.remove();
+        markedElements.forEach((badgeEntry) => {
+            badgeEntry.el.classList.remove('hm-marked');
+            badgeEntry.el.style.outline = '';
+            badgeEntry.el.style.outlineOffset = '';
+            removeBadge(badgeEntry);
         });
+
         markedElements = [];
         persist();
     }
