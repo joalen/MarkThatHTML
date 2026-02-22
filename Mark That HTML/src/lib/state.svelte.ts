@@ -13,9 +13,11 @@ export type MarkedEntry = {
     badgeRoot: HTMLElement;
     instance: any;
     comments: Comment[];
+    offset: { x: number, y: number };
 };
 
 export type HistoryEntry = {
+    offset?: { x: number, y: number };
     type: 'mark' | 'unmark' | 'delete' | 'edit' | 'add' | 'clear-all';
     el?: HTMLElement;
     label?: string;

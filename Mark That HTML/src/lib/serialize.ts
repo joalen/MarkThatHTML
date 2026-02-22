@@ -1,12 +1,13 @@
 import { getSelector } from './selectors';
-import { history } from './state.svelte';
+import { history, markedElements } from './state.svelte';
 import { applyMarkSilent, unmarkElement } from './marks';
 
 export function serializeHistory() {
   return history.map(entry => {
     switch (entry.type) {
       case 'mark':
-        return { type: 'mark', selector: getSelector(entry.el), label: entry.label, color: entry.color };
+        const markedEntry = markedElements.find(m => m.el === entry.el);
+        return { type: 'mark', selector: getSelector(entry.el), label: entry.label, color: entry.color, offset: markedEntry?.offset ?? { x: 0, y: 0 }, };
       case 'unmark':
         return { type: 'unmark', selector: getSelector(entry.el) };
       case 'edit':
@@ -41,7 +42,7 @@ export function replayHistory(entries: any[]) {
       switch (entry.type) {
         case 'mark': {
           const el = document.querySelector(entry.selector) as HTMLElement;
-          if (el) applyMarkSilent(el, entry.label, entry.color);
+          if (el) applyMarkSilent(el, entry.label, entry.color, [], entry.offset ?? { x: 0, y: 0 });
           break;
         }
         case 'unmark': {

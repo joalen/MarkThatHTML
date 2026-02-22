@@ -10,7 +10,7 @@
     import IconTrashRegular from "phosphor-icons-svelte/IconTrashRegular.svelte";
     import { untrack } from 'svelte';
 
-    let { label, color, el, getSelector, getXPath, initialComments = [] as Comment[], onCommentsChange } = $props();
+    let { label, color, el, getSelector, getXPath, initialComments = [] as Comment[], onCommentsChange, initialOffset = { x: 0, y: 0 } as { x: number, y: number }, onOffsetChange } = $props();
 
     let showDropdown = $state(false);
     let copied = $state<string | null>(null);
@@ -24,6 +24,13 @@
         return `[${attr}="${testId}"]`;
     });
     
+    // manuevering the badge to anywhere for our annotation
+    let dragOffset = $state(untrack(() => ({ x: initialOffset.x, y: initialOffset.y })));
+    let dragging = $state(false);
+    let startMouse = { x: 0, y: 0 };
+    let startOffset = { x: 0, y: 0 };
+
+
     function copy(type: string, text: string) {
         navigator.clipboard.writeText(text).then(() => {
             copied = type;
@@ -65,11 +72,40 @@
             addComment();
         }
     }
+
+    function onBadgeMousedown(e: MouseEvent) {
+        e.stopPropagation();
+        e.preventDefault();
+        dragging = true;
+        startMouse = { x: e.clientX, y: e.clientY };
+        startOffset = { ...dragOffset };
+
+        const onMove = (e: MouseEvent) => {
+            if (!dragging) return;
+            dragOffset = {
+            x: startOffset.x + (e.clientX - startMouse.x),
+            y: startOffset.y + (e.clientY - startMouse.y),
+            };
+        };
+        const onUp = () => {
+            dragging = false;
+            onOffsetChange?.(dragOffset);
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+    }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<span class="hm-badge" style="background:{color}" onclick={(e) => e.stopPropagation()}>
+<span
+  class="hm-badge"
+  style="background:{color}; transform: translate({dragOffset.x}px, {dragOffset.y}px); cursor: {dragging ? 'grabbing' : 'grab'}"
+  onmousedown={onBadgeMousedown}
+  onclick={(e) => e.stopPropagation()}
+>
     <span class="hm-badge-label">{label}</span>
 
     <!-- comment toggle -->
@@ -108,7 +144,7 @@
                 </button>
                 {#if testIdSelector}
                     <button onclick={(e) => { e.stopPropagation(); copy('testid', testIdSelector); }}>
-                        Test ID
+                        <IconFlaskRegular /> Test ID
                     </button>
                 {/if}
                 <button onclick={(e) => { e.stopPropagation(); copy('js', getJSPath()); }}>

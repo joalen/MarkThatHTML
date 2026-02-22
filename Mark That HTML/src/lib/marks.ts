@@ -6,7 +6,7 @@ import type { MarkedEntry, Comment } from './state.svelte';
 
 const STORAGE_KEY = `hm_marks_${location.hostname}${location.pathname}`;
 
-export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444', comments: Comment[] = []) {
+export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444', comments: Comment[] = [], offset = { x: 0, y: 0 }) {
     el.classList.add('hm-marked');
     el.style.outline = `2px solid ${color}`;
     el.style.outlineOffset = '2px';
@@ -15,15 +15,20 @@ export function applyMarkSilent(el: HTMLElement, label: string, color = '#ef4444
     badgeRoot.setAttribute('data-hm-badge-root', 'true');
     el.appendChild(badgeRoot);
 
-    const entry: MarkedEntry = { el, label, color, badgeRoot, instance: null, comments };
-
+    const entry: MarkedEntry = { el, label, color, badgeRoot, instance: null, comments, offset };
+    
     const instance = mount(Badge, {
         target: badgeRoot,
         props: {
             label, color, el, getSelector, getXPath,
             initialComments: comments,
+            initialOffset: offset,
             onCommentsChange: (updated: Comment[]) => {
                 entry.comments = updated;
+                persist();
+            },
+            onOffsetChange: (updated: { x: number, y: number }) => {
+                entry.offset = updated;
                 persist();
             }
         }
@@ -73,23 +78,24 @@ export function clearAll() {
 
 export function persist() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(
-        markedElements.map(({ el, label, color, comments }) => ({
+        markedElements.map(({ el, label, color, comments, offset }) => ({
             selector: getSelector(el),
             label,
             color,
             comments: comments ?? [],
+            offset: offset ?? { x: 0, y: 0 },
         }))
     ));
 }
 
 export function restore() {
+    if (location.hash.includes('#hm=')) return;
     try {
         const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         if (Array.isArray(parsed)) {
-            parsed.forEach(({ selector, label, color, comments }) => {
-                if (typeof selector !== 'string' || typeof label !== 'string') return;
+            parsed.forEach(({ selector, label, color, comments, offset }) => {
                 const el = document.querySelector(selector) as HTMLElement;
-                if (el) applyMarkSilent(el, label, color || '#ef4444', comments || []);
+                if (el) applyMarkSilent(el, label, color || '#ef4444', comments || [], offset || { x: 0, y: 0 });
             });
         }
     } catch (_) {}
