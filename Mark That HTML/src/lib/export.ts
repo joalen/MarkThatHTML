@@ -21,9 +21,10 @@ export function exportHTML() {
 }
 
 export function exportJSON() {
-    const data = markedElements.map(({ el, label }, i) => ({
+    const data = markedElements.map(({ el, label, color }, i) => ({
         index: i + 1,
         label,
+        color,
         selector: getSelector(el),
         tagName: el.tagName.toLowerCase(),
         innerHTML: el.innerHTML.slice(0, 200),
@@ -138,4 +139,31 @@ export function importJSON(e: Event) {
         (e.target as HTMLInputElement).value = '';
     };
     reader.readAsText(file);
+}
+
+export function exportToHash() {
+    const data = markedElements.map(({ el, label, color }) => ({
+        selector: getSelector(el),
+        label,
+        color,
+    }));
+    const hash = btoa(encodeURIComponent(JSON.stringify(data)));
+    const url = `${location.href.split('#')[0]}#hm=${hash}`;
+    navigator.clipboard.writeText(url);
+}
+
+export function restoreFromHash() {
+    const match = location.hash.match(/^#hm=(.+)$/);
+    if (!match) return;
+    try {
+        const parsed = JSON.parse(decodeURIComponent(atob(match[1])));
+        parsed.forEach(({ selector, label, color }: any) => {
+            const el = document.querySelector(selector) as HTMLElement;
+            if (el && !el.classList.contains('hm-marked')) {
+                applyMarkSilent(el, label, color || '#ef4444');
+            }
+        });
+    } catch (_) {
+        console.error('Failed to restore from URL');
+    }
 }

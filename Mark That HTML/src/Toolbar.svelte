@@ -16,13 +16,14 @@
     import IconListRegular from "phosphor-icons-svelte/IconListRegular.svelte";
     import IconImageRegular from "phosphor-icons-svelte/IconImageRegular.svelte";
     import IconPanoramaRegular from "phosphor-icons-svelte/IconPanoramaRegular.svelte";
+    import IconLinkRegular from "phosphor-icons-svelte/IconLinkRegular.svelte";
 
     
     import { markedElements, history, redoStack } from './lib/state.svelte';
     import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, resetModes } from './lib/modes.svelte';
     import { applyMarkSilent, unmarkElement, clearAll, restore } from './lib/marks';
     import { pushHistory, performUndo, performRedo } from './lib/history';
-    import { exportHTML, exportJSON, importJSON, exportScreenshot, exportFullPageScreenshot } from './lib/export';
+    import { exportHTML, exportJSON, importJSON, exportScreenshot, exportFullPageScreenshot, restoreFromHash, exportToHash } from './lib/export';
     import MarkListPanel from './MarkListPanel.svelte';
 
     const colorLabels: Record<string, string> = {
@@ -74,6 +75,15 @@
         return counts;
     });
 
+    let showCopied = $state(false);
+
+    function handleShareURL() {
+        exportToHash();
+        showCopied = true;
+        setTimeout(() => showCopied = false, 2000);
+        showExportDropdown = false;
+    }
+
     $effect(() => {
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', onMouseUp);
@@ -92,7 +102,8 @@
         };
     });
 
-    restore();
+    restore(); // localstorage (client)
+    restoreFromHash(); // shareable URL from another person
 
     function onMouseMove(e: MouseEvent) {
         if (!dragging) return;
@@ -429,6 +440,10 @@
                 <span class="icon"><IconPanoramaRegular /></span>
                 Screenshot (Full Page)
             </button>
+            <button onclick={handleShareURL}>
+                <span class="icon"><IconLinkRegular /></span>
+                Copy Share URL
+            </button>
           </div>
         {/if}
     </div>
@@ -574,4 +589,8 @@
 
 {#if showMarkList}
     <MarkListPanel onclose={() => showMarkList = false} />
+{/if}
+
+{#if showCopied}
+  <div id="hm-toast">🔗 Copied!</div>
 {/if}
