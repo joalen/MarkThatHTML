@@ -25,6 +25,7 @@
     import { pushHistory, performUndo, performRedo } from './lib/history';
     import { exportHTML, exportJSON, importJSON, exportScreenshot, exportFullPageScreenshot, restoreFromHash, exportToHash } from './lib/export';
     import MarkListPanel from './MarkListPanel.svelte';
+    import { getSelector } from "./lib/selectors";
 
     const colorLabels: Record<string, string> = {
         '#ef4444': 'Errors',
@@ -266,8 +267,9 @@
                 temp.innerHTML = editValue;
                 const newEl = temp.firstElementChild as HTMLElement;
                 if (newEl) {
+                    const originalSelector = getSelector(editingEl);
                     editingEl.parentNode?.replaceChild(newEl, editingEl);
-                    pushHistory({ type: 'edit', el: newEl, editType: 'outerHTML', before, after: editValue });
+                    pushHistory({ type: 'edit', el: newEl, editType: 'outerHTML', before, after: editValue, originalSelector});
                     editingEl = newEl;
                 }
             }

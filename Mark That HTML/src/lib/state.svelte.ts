@@ -26,6 +26,7 @@ export type HistoryEntry = {
     before?: string;
     after?: string;
     snapshot?: SnapshotEntry[];
+    originalSelector?: string;
 };
 
 export const markedElements = $state<MarkedEntry[]>([]);

@@ -1,6 +1,7 @@
 import { markedElements } from './state.svelte';
 import { getSelector } from './selectors';
 import { applyMarkSilent } from './marks';
+import { serializeHistory, replayHistory } from './serialize';
 
 function download(filename: string, content: string, type: string) {
     const a = document.createElement('a');
@@ -142,28 +143,19 @@ export function importJSON(e: Event) {
 }
 
 export function exportToHash() {
-    const data = markedElements.map(({ el, label, color }) => ({
-        selector: getSelector(el),
-        label,
-        color,
-    }));
+    const data = serializeHistory();
     const hash = btoa(encodeURIComponent(JSON.stringify(data)));
     const url = `${location.href.split('#')[0]}#hm=${hash}`;
     navigator.clipboard.writeText(url);
 }
-
+  
 export function restoreFromHash() {
     const match = location.hash.match(/^#hm=(.+)$/);
     if (!match) return;
     try {
-        const parsed = JSON.parse(decodeURIComponent(atob(match[1])));
-        parsed.forEach(({ selector, label, color }: any) => {
-            const el = document.querySelector(selector) as HTMLElement;
-            if (el && !el.classList.contains('hm-marked')) {
-                applyMarkSilent(el, label, color || '#ef4444');
-            }
-        });
+      const entries = JSON.parse(decodeURIComponent(atob(match[1])));
+      replayHistory(entries);
     } catch (_) {
-        console.error('Failed to restore from URL');
+      console.error('Failed to restore from URL');
     }
 }

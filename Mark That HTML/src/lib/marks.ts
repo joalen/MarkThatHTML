@@ -51,8 +51,12 @@ export function unmarkElement(el: HTMLElement) {
 }
 
 export function clearAll() {
+    const hadModifications = history.some(h => ['edit', 'add', 'delete'].includes(h.type));
+    if (markedElements.length === 0 && !hadModifications) return;
+
     if (markedElements.length === 0) return;
     const snapshot = markedElements.map(({ el, label, color }) => ({ el, label, color }));
+    window.history.replaceState(null, '', location.pathname + location.search);
     history.push({ type: 'clear-all', snapshot });
     redoStack.length = 0;
     markedElements.forEach(badgeEntry => {
@@ -63,6 +67,8 @@ export function clearAll() {
     });
     markedElements.length = 0;
     persist();
+
+    if (hadModifications) location.reload();
 }
 
 export function persist() {
