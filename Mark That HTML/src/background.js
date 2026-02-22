@@ -14,3 +14,13 @@ chrome.action.onClicked.addListener((tab) => {
     files: ['content.js']
   }).catch(err => console.error('JS inject failed:', err));
 });
+
+// @ts-ignore
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === 'CAPTURE_SCREENSHOT') {
+    chrome.tabs.captureVisibleTab(null, { format: 'png' }, (dataUrl) => {
+      sendResponse({ dataUrl });
+    });
+    return true;
+  }
+});

@@ -31,6 +31,91 @@ export function exportJSON() {
     download('marked-page.json', JSON.stringify(data, null, 2), 'application/json');
 }
 
+export function exportScreenshot() {
+    const toolbar = document.getElementById('html-marker-toolbar');
+    if (toolbar) toolbar.style.visibility = 'hidden';
+  
+    setTimeout(() => {
+      chrome.runtime.sendMessage({ type: 'CAPTURE_SCREENSHOT' }).then(({ dataUrl }) => {
+        if (toolbar) toolbar.style.visibility = 'visible';
+  
+        fetch(dataUrl)
+          .then(r => r.blob())
+          .then(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `screenshot-viewport-${Date.now()}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+          });
+      });
+    }, 100);
+}
+
+export async function exportFullPageScreenshot() {
+    const totalWidth = document.documentElement.scrollWidth;
+    const totalHeight = document.documentElement.scrollHeight;
+    const viewW = window.innerWidth;
+    const viewH = window.innerHeight;
+  
+    const canvas = document.createElement('canvas');
+    canvas.width = totalWidth;
+    canvas.height = totalHeight;
+    const ctx = canvas.getContext('2d')!;
+  
+    const origX = window.scrollX;
+    const origY = window.scrollY;
+  
+    const toolbar = document.getElementById('html-marker-toolbar');
+    const labelPopup = document.getElementById('hm-label-popup');
+    const editPopup = document.getElementById('hm-edit-popup');
+    const addPopup = document.getElementById('hm-add-popup');
+    [toolbar, labelPopup, editPopup, addPopup].forEach(el => {
+      if (el) el.style.visibility = 'hidden';
+    });
+    
+    try { 
+        for (let y = 0; y < totalHeight; y += viewH) {
+            for (let x = 0; x < totalWidth; x += viewW) {
+              window.scrollTo(x, y);
+              await new Promise(r => setTimeout(r, 150)); // let paint settle
+        
+              const dataUrl: string = await new Promise(res =>
+                chrome.runtime.sendMessage({ type: 'CAPTURE_SCREENSHOT' }, ({ dataUrl }) => res(dataUrl))
+              );
+        
+              const img = await loadImage(dataUrl);
+              ctx.drawImage(img, x, y);
+            }
+          }
+    } finally { 
+        [toolbar, labelPopup, editPopup, addPopup].forEach(el => {
+            if (el) el.style.visibility = 'visible';
+        });
+
+        window.scrollTo(origX, origY);
+        canvas.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `screenshot-fullpage-${Date.now()}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }, 'image/png');
+    }
+}
+  
+function loadImage(src: string): Promise<HTMLImageElement> {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = src;
+    });
+}
+
 export function importJSON(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;

@@ -1,4 +1,5 @@
 <script lang="ts">
+    // phosphor icons...I know there's a lot to import because of Phosphor having only a community support to Svelte
     import IconPencilRegular from "phosphor-icons-svelte/IconPencilRegular.svelte";
     import IconFileHtmlRegular from "phosphor-icons-svelte/IconFileHtmlRegular.svelte";
     import IconArrowsCounterClockwiseRegular from "phosphor-icons-svelte/IconArrowsCounterClockwiseRegular.svelte";
@@ -13,12 +14,15 @@
     import IconXRegular from "phosphor-icons-svelte/IconXRegular.svelte";
     import IconUploadSimpleRegular from "phosphor-icons-svelte/IconUploadSimpleRegular.svelte";
     import IconListRegular from "phosphor-icons-svelte/IconListRegular.svelte";
+    import IconImageRegular from "phosphor-icons-svelte/IconImageRegular.svelte";
+    import IconPanoramaRegular from "phosphor-icons-svelte/IconPanoramaRegular.svelte";
 
+    
     import { markedElements, history, redoStack } from './lib/state.svelte';
     import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, resetModes } from './lib/modes.svelte';
     import { applyMarkSilent, unmarkElement, clearAll, restore } from './lib/marks';
     import { pushHistory, performUndo, performRedo } from './lib/history';
-    import { exportHTML, exportJSON, importJSON } from './lib/export';
+    import { exportHTML, exportJSON, importJSON, exportScreenshot, exportFullPageScreenshot } from './lib/export';
     import MarkListPanel from './MarkListPanel.svelte';
 
     const colorLabels: Record<string, string> = {
@@ -416,6 +420,14 @@
             <button onclick={() => { document.getElementById('hm-import-input')?.click(); showExportDropdown = false; }}>
                 <span class="icon"><IconUploadSimpleRegular /></span>
                 Import JSON
+            </button>
+            <button onclick={() => { exportScreenshot(); showExportDropdown = false; }}>
+                <span class="icon"><IconImageRegular /></span>
+                Screenshot (Viewport)
+              </button>
+              <button onclick={() => { exportFullPageScreenshot(); showExportDropdown = false; }}>
+                <span class="icon"><IconPanoramaRegular /></span>
+                Screenshot (Full Page)
             </button>
           </div>
         {/if}
