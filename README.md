@@ -3,7 +3,7 @@ This is a cool, little tool I made for modifying HTML pages on the fly. I though
 
 ## Features: 
 1. Annotate HTML elements
-2. Add/Edit/Delete HTML elements
+2. Add/Copy/Edit/Delete HTML elements
 3. History Tracking of Changes + Clearing All
 4. Annotation Marks Window
 5. Exporting to HTML/JSON + Screenshots (Viewport/Full-page) + Copying changes (peer-to-peer in the sense of someone else having the same extension)

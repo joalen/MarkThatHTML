@@ -17,10 +17,10 @@
     import IconImageRegular from "phosphor-icons-svelte/IconImageRegular.svelte";
     import IconPanoramaRegular from "phosphor-icons-svelte/IconPanoramaRegular.svelte";
     import IconLinkRegular from "phosphor-icons-svelte/IconLinkRegular.svelte";
-
+    import IconCopyRegular from "phosphor-icons-svelte/IconCopyRegular.svelte";
     
     import { markedElements, history, redoStack } from './lib/state.svelte';
-    import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, resetModes } from './lib/modes.svelte';
+    import { modes, toggleMarkMode, toggleEditMode, toggleAddMode, toggleDeleteMode, toggleCopyMode, resetModes } from './lib/modes.svelte';
     import { applyMarkSilent, unmarkElement, clearAll, restore } from './lib/marks';
     import { pushHistory, performUndo, performRedo } from './lib/history';
     import { exportHTML, exportJSON, importJSON, exportScreenshot, exportFullPageScreenshot, restoreFromHash, exportToHash } from './lib/export';
@@ -127,7 +127,7 @@
 
     function onHover(e: MouseEvent) {
         const target = e.target as HTMLElement;
-        if (!modes.mark && !modes.edit && !modes.delete && !modes.add) return;
+        if (!modes.mark && !modes.edit && !modes.delete && !modes.add && !modes.copy) return;
         if (isUIElement(target)) return;
         if (hoveredEl) hoveredEl.classList.remove('hm-hover-outline');
         hoveredEl = target;
@@ -135,7 +135,7 @@
     }
 
     function onHoverOut(e: MouseEvent) {
-        if (!modes.mark && !modes.edit && !modes.delete && !modes.add) return;
+        if (!modes.mark && !modes.edit && !modes.delete && !modes.add && !modes.copy) return;
         (e.target as HTMLElement).classList.remove('hm-hover-outline');
     }
 
@@ -148,12 +148,21 @@
         }
 
         if (isUIElement(target)) return;
-        if (!modes.mark && !modes.edit && !modes.delete && !modes.add) return;
+        if (!modes.mark && !modes.edit && !modes.delete && !modes.add && !modes.copy) return;
         e.preventDefault();
         e.stopPropagation();
 
         const el = target;
         el.classList.remove('hm-hover-outline');
+
+        if (modes.copy) {
+            navigator.clipboard.writeText(el.outerHTML.replace(/></g, '>\n<'));
+
+            showCopied = true;
+            setTimeout(() => showCopied = false, 2000);
+
+            return;
+        }
 
         if (modes.delete) {
             pushHistory({ type: 'delete', el, parent: el.parentNode as HTMLElement, nextSibling: el.nextSibling as HTMLElement });
@@ -374,6 +383,16 @@
         </button>
         {#if showModifyDropdown}
             <div class="hm-dropdown-menu">
+                <button class:active={modes.copy} onclick={toggleCopyMode}>
+                    <span class="icon">
+                        {#if modes.copy}
+                            <IconXRegular />
+                        {:else}
+                            <IconCopyRegular />
+                        {/if}
+                    </span>
+                    {modes.copy ? "Stop Copying" : "Copy"}
+                </button>
                 <button class:active={modes.edit} onclick={() => toggleEditMode()}>
                     <span class="icon">
                         {#if modes.edit}<IconXRegular />{:else}<IconFileHtmlRegular />{/if}

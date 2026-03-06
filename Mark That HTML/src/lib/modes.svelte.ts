@@ -3,6 +3,7 @@ export const modes = $state({
     edit: false,
     add: false,
     delete: false,
+    copy: false,
 });
 
 export function resetModes() {
@@ -10,6 +11,7 @@ export function resetModes() {
     modes.edit = false;
     modes.add = false;
     modes.delete = false;
+    modes.copy = false;
     document.body.style.cursor = '';
 }
 
@@ -36,4 +38,9 @@ export function toggleDeleteMode(on = !modes.delete) {
     resetModes();
     modes.delete = on;
     document.body.style.cursor = on ? 'not-allowed' : '';
+}
+
+export function toggleCopyMode() {
+    resetModes();
+    modes.copy = !modes.copy;
 }
