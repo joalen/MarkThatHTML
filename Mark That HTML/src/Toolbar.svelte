@@ -211,6 +211,7 @@
                 case 'e': toggleEditMode(); break;
                 case 'a': toggleAddMode(); break;
                 case 'd': toggleDeleteMode(); break;
+                case 'c': toggleCopyMode(); break;
                 case 'escape':
                     showLabelPopup = false;
                     showEditPopup = false;
